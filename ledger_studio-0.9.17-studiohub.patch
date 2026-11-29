@@ -1,0 +1,2293 @@
+From a344d4e0066fa351e93ffc0b52c83accf053b079 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 29 Nov 2026 15:56:38 +0800
+Subject: [PATCH] LedgerStudio 0.9.17: run behind StudioHub
+
+STUDIO_HUB=on serves LedgerStudio under STUDIO_BASE_PATH (/ledger) behind StudioHub's
+gateway. StudioHub's accounts are LedgerStudio's accounts (same ids), its roles are
+LedgerStudio's (owner, bookkeeper, accountant) and apply to every set of books in the
+account, and sign-in comes from the X-Studio-* headers, believed only from
+STUDIO_GATEWAY_IPS. Each request sees only the account the gateway names. Each account's
+books live in the hub's account folder (<data>/<account>/ledger/books/), the main database
+in <data>/_apps/ledger/. The hub's own calls arrive at /_studio/ with its signed token.
+On its own, LedgerStudio is unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K2dTNPqnHuF57mpV2QS5se
+---
+ README.md                                     |  41 +-
+ server/Dockerfile                             |   3 +-
+ server/ledgerstudio/__init__.py               |   2 +-
+ server/ledgerstudio/api/auth.py               |  10 +
+ server/ledgerstudio/api/entities.py           |   3 +-
+ server/ledgerstudio/app.py                    |  45 ++
+ server/ledgerstudio/cli.py                    |   4 +-
+ server/ledgerstudio/config.py                 |  61 +-
+ server/ledgerstudio/deps.py                   |  10 +-
+ server/ledgerstudio/entities.py               |  24 +-
+ server/ledgerstudio/hub.py                    | 704 ++++++++++++++++++
+ .../ledgerstudio/migrations_main/007_hub.sql  |  10 +
+ server/ledgerstudio/tenancy.py                |  15 +-
+ server/ledgerstudio/web.py                    |  17 +
+ server/pyproject.toml                         |   3 +-
+ server/tests/test_hub.py                      | 435 +++++++++++
+ web/package-lock.json                         |   4 +-
+ web/package.json                              |   2 +-
+ web/src/api.ts                                |  14 +-
+ web/src/app.tsx                               |   9 +-
+ web/src/audit.tsx                             |   3 +-
+ web/src/chasing.tsx                           |   5 +-
+ web/src/entities.tsx                          |   9 +-
+ web/src/inbox.tsx                             |   3 +-
+ web/src/nav.tsx                               |  26 +-
+ web/src/pages/Account.tsx                     |   9 +
+ web/src/pages/Attachments.tsx                 |   3 +-
+ web/src/pages/Designer.tsx                    |   3 +-
+ web/src/pages/DocumentDetail.tsx              |   3 +-
+ web/src/pages/Settings.tsx                    |   3 +-
+ web/src/pages/Users.tsx                       |  10 +-
+ web/src/pages/Welcome.tsx                     |  11 +-
+ web/src/pages/YearEnd.tsx                     |  19 +-
+ web/src/router.tsx                            |  11 +-
+ web/src/studio.ts                             |  24 +
+ 35 files changed, 1492 insertions(+), 66 deletions(-)
+ create mode 100644 server/ledgerstudio/hub.py
+ create mode 100644 server/ledgerstudio/migrations_main/007_hub.sql
+ create mode 100644 server/tests/test_hub.py
+ create mode 100644 web/src/studio.ts
+
+diff --git a/README.md b/README.md
+index 2b8479b..aa7a551 100644
+--- a/README.md
++++ b/README.md
+@@ -9,7 +9,7 @@ Everything a small business or club needs, and nothing it doesn't: quotes and in
+ bills and expenses, bank reconciliation, a GST or sales tax worksheet, and clean books to
+ hand to the accountant. Plain words on top, a proper double-entry ledger underneath.
+ 
+-**Status: 0.9.16.** Everything in the plan's version 1 is in; what's left
++**Status: 0.9.17.** Everything in the plan's version 1 is in; what's left
+ before 1.0 is an accountant's review of the test years and fixes from the first real users.
+ See the [product plan](docs/LedgerStudio-Product-Plan.md) and its iteration plan.
+ 
+@@ -26,6 +26,45 @@ It installs Docker if needed, runs LedgerStudio behind the server's shared Caddy
+ (so other Studio apps can share the server), and adds a `ledgerstudio` command for updates,
+ backups and restores. Details: [install/](install/README.md).
+ 
++## Behind StudioHub
++
++LedgerStudio can also run as one of the Studio Apps behind
++[StudioHub](https://getstudioapps.com), which installs it from Account > Apps. StudioHub then
++signs people in, and its accounts and roles (Owner, Bookkeeper and Accountant) are
++LedgerStudio's. Set `STUDIO_HUB=on` and LedgerStudio:
++
++- serves everything under `STUDIO_BASE_PATH` (e.g. `/ledger`), with StudioHub's bar on top;
++- takes the account and person from the gateway's `X-Studio-*` headers, and believes them, and
++  `X-Forwarded-For`, only from `STUDIO_GATEWAY_IPS`. Its own login, two-factor login, password
++  changes, sign-up, invitations and the install's administration are off; people are added,
++  removed and given roles in StudioHub;
++- applies a person's StudioHub role to every set of books in the account: an Owner owns the
++  account and all its books (and can start more), a Bookkeeper keeps them, an Accountant can
++  read them. Books started later are theirs too, with the same role;
++- shows each request only the account the gateway names: its books, its people, its API keys;
++- keeps each account's books in StudioHub's account folder,
++  `LEDGERSTUDIO_DATA_DIR/<account>/ledger/books/<entity>/`, and its main database (people,
++  accounts, the list of books, API keys) in `LEDGERSTUDIO_DATA_DIR/_apps/ledger/`. A StudioHub
++  account is a LedgerStudio account with the same id;
++- answers StudioHub at `/_studio/…` (manifest, health, provisioning, people, sync, and moving
++  LedgerStudio logins over), checking the hub's signed token against `STUDIO_HUB_URL`'s keys,
++  and uses `STUDIO_APP_CREDENTIAL` to fetch the user list and report its version.
++
++| Variable | Meaning |
++| --- | --- |
++| `STUDIO_HUB` | `on` behind StudioHub; otherwise LedgerStudio runs on its own, exactly as before |
++| `STUDIO_BASE_PATH` | Where the hub serves it, e.g. `/ledger` |
++| `STUDIO_GATEWAY_IPS` | The gateway's addresses, comma-separated (the shared Caddy: `172.31.250.2`) |
++| `STUDIO_HUB_URL` | The hub's internal address, e.g. `http://studiohub-app:8090` |
++| `STUDIO_APP_CREDENTIAL` | This install's credential for the hub's API |
++
++StudioHub sets all of these when it installs LedgerStudio. API keys still work, each on its own
++set of books, through `/ledger/api/v1/`.
++
++StudioHub's backups and exports hold each account's folder, so they have the books themselves.
++They don't yet hold `_apps/ledger/`, which lists the books and holds API keys: back that folder up
++too until they do.
++
+ ## What's in it
+ 
+ - **Posting engine** (`server/ledgerstudio/ledger.py`), the only code that writes to the
+diff --git a/server/Dockerfile b/server/Dockerfile
+index 032a4b8..ad67644 100644
+--- a/server/Dockerfile
++++ b/server/Dockerfile
+@@ -28,7 +28,8 @@ USER ledgerstudio
+ VOLUME ["/data"]
+ EXPOSE 8080
+ 
++# Behind StudioHub (STUDIO_HUB=on) only the gateway may use the app, so the check asks /_studio/health.
+ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
+-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/v1/health')"
++  CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:8080' + ('/_studio/health' if os.environ.get('STUDIO_HUB', 'off').lower() in ('on', '1', 'true', 'yes') else '/api/v1/health'))"
+ 
+ CMD ["ledgerstudio", "serve", "--host", "0.0.0.0", "--port", "8080"]
+diff --git a/server/ledgerstudio/__init__.py b/server/ledgerstudio/__init__.py
+index d3d59a2..8911dc3 100644
+--- a/server/ledgerstudio/__init__.py
++++ b/server/ledgerstudio/__init__.py
+@@ -1,3 +1,3 @@
+ """LedgerStudio: free, self-hosted bookkeeping for people starting out."""
+ 
+-__version__ = "0.9.16"
++__version__ = "0.9.17"
+diff --git a/server/ledgerstudio/api/auth.py b/server/ledgerstudio/api/auth.py
+index d288b65..4adf7e7 100644
+--- a/server/ledgerstudio/api/auth.py
++++ b/server/ledgerstudio/api/auth.py
+@@ -156,8 +156,18 @@ def me_for(request: Request, conn: MainDb, token: str) -> dict[str, Any]:
+ def status(conn: MainDb, request: Request, ls_session: SessionCookie = None) -> dict[str, Any]:
+     """Public. The web app calls this first to choose between the setup, login and main screens."""
+     session = accounts.load_session(conn, ls_session) if ls_session else None
++    settings: Settings = request.app.state.settings
++    if settings.hub:
++        return {
++            "setup_required": False,
++            "hub": True,
++            "user": me_for(request, conn, ls_session) if session and ls_session else None,
++            "signup": "closed",
++            "can_reset_password": False,
++        }
+     return {
+         "setup_required": accounts.user_count(conn) == 0,
++        "hub": False,
+         "user": me_for(request, conn, ls_session) if session and ls_session else None,
+         "signup": signup.mode(conn),
+         "can_reset_password": signup.email_ready(conn),
+diff --git a/server/ledgerstudio/api/entities.py b/server/ledgerstudio/api/entities.py
+index 5fa1b4a..376aea7 100644
+--- a/server/ledgerstudio/api/entities.py
++++ b/server/ledgerstudio/api/entities.py
+@@ -90,7 +90,8 @@ def create_sample(
+     in books of its own (yours, as owner). Opens them. Delete them like any other books when
+     you're done."""
+     tenancy.for_new_books(main, person.id, person.entity_id)  # 403 unless they own an account
+-    entity_id = sample.make(request.app, _settings(request), main, person.id, body.country)
++    app = getattr(request.app.state, "plain", request.app)  # behind StudioHub (see app.py)
++    entity_id = sample.make(app, _settings(request), main, person.id, body.country)
+     audit.record_main(
+         main,
+         person,
+diff --git a/server/ledgerstudio/app.py b/server/ledgerstudio/app.py
+index 0041dbc..22c5474 100644
+--- a/server/ledgerstudio/app.py
++++ b/server/ledgerstudio/app.py
+@@ -92,14 +92,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
+ 
+     @asynccontextmanager
+     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
++        if settings.hub:
++            from .hub import load_names
++
++            settings.data_dir.mkdir(parents=True, exist_ok=True)
++            if settings.database_path.exists():
++                load_names(settings)  # so each account's books can be found while migrating
+         applied = migrate(settings)
+         if applied:
+             log.info("Applied migrations: %s", ", ".join(applied))
+         task = asyncio.create_task(_hourly(settings)) if settings.scheduler else None
++        if settings.hub:
++            import threading
++
++            from .hub import load_names, report_started
++
++            load_names(settings)
++            threading.Thread(target=report_started, args=(settings,), daemon=True).start()
+         yield
+         if task:
+             task.cancel()
+ 
++    if settings.hub:
++        return _behind_hub(settings, lifespan)
++    return _app(settings, lifespan)
++
++
++def _app(settings: Settings, lifespan: Any = None) -> FastAPI:
++    """The API and the web app."""
+     app = FastAPI(
+         title="LedgerStudio API",
+         version=__version__,
+@@ -164,3 +184,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
+     app.include_router(v1)
+     app.include_router(web.router)  # last: it answers every other GET with the web app
+     return app
++
++
++def _behind_hub(settings: Settings, lifespan: Any) -> FastAPI:
++    """Behind StudioHub: the hub's calls at /_studio/, and everything else at the base path,
++    each request for the account and person the gateway names (see hub.py)."""
++    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
++
++    from .hub import GatewayOnly, HubKeys, HubScope, studio_router
++
++    outer = FastAPI(
++        title="LedgerStudio", version=__version__, lifespan=lifespan, openapi_url=None, docs_url=None
++    )
++    outer.state.settings = settings
++    errors.install(outer)
++    outer.include_router(studio_router(settings, HubKeys(settings.hub_url)))
++    inner = _app(settings)
++    # The sample company is built through the API, signed in as its owner, from inside the
++    # server: that goes to a copy of the app without the gateway's checks.
++    inner.state.plain = _app(settings)
++    inner.add_middleware(HubScope, settings=settings)
++    outer.mount(settings.base_path or "/", inner)
++    # Added last, run first: only the gateway gets past, and only its X-Forwarded-For counts.
++    outer.add_middleware(ProxyHeadersMiddleware, trusted_hosts=list(settings.gateway_ips))
++    outer.add_middleware(GatewayOnly, gateway_ips=settings.gateway_ips)
++    return outer
+diff --git a/server/ledgerstudio/cli.py b/server/ledgerstudio/cli.py
+index f8bc6a9..34fe6fa 100644
+--- a/server/ledgerstudio/cli.py
++++ b/server/ledgerstudio/cli.py
+@@ -30,7 +30,9 @@ def _serve(args: argparse.Namespace) -> int:
+             factory=True,
+             host=args.host,
+             port=args.port,
+-            proxy_headers=True,
++            # Behind StudioHub the app checks the gateway's own address first, then believes its
++            # X-Forwarded-For (STUDIO_GATEWAY_IPS), so uvicorn mustn't rewrite the address first.
++            proxy_headers=not Settings.from_env().hub,
+             forwarded_allow_ips=trusted,
+         )
+     finally:
+diff --git a/server/ledgerstudio/config.py b/server/ledgerstudio/config.py
+index c3e8731..040c2ae 100644
+--- a/server/ledgerstudio/config.py
++++ b/server/ledgerstudio/config.py
+@@ -7,6 +7,8 @@ variables. Override with LEDGERSTUDIO_* variables where needed.
+ from __future__ import annotations
+ 
+ import os
++import re
++from contextvars import ContextVar
+ from dataclasses import dataclass, field
+ from pathlib import Path
+ 
+@@ -15,6 +17,20 @@ _REPO_WEB = Path(__file__).resolve().parents[2] / "web" / "dist"
+ # Where each entity's books were found, so the folders are only searched once.
+ _PLACES: dict[tuple[Path, str], Path] = {}
+ 
++HUB_ACCOUNT_NAMES: dict[str, str] = {}
++"""Behind StudioHub: each account's username (its folder name), by account id. Filled from the
++main database as accounts are first used (hub.ensure_account, hub.known_name)."""
++
++ACCOUNT_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
++"""StudioHub account usernames: lowercase letters, digits and hyphens, DNS-safe."""
++
++HUB_ACCOUNT: ContextVar[str | None] = ContextVar("ledgerstudio_hub_account", default=None)
++"""Behind StudioHub: the account the request in hand is for (the gateway names it). Lists of
++books, accounts and access only ever show that account (hub.HubScope sets it)."""
++
++HUB_SLUG = "ledger"
++"""LedgerStudio's name in StudioHub: its address (/ledger) and its folder in each account."""
++
+ 
+ def _valid(kind: str, value: str) -> str:
+     if not value.replace("_", "").isalnum():
+@@ -50,6 +66,30 @@ class Settings:
+     web_dir: Path = field(default=_REPO_WEB)
+     """The built web app (`web/dist`), served at `/` once it exists."""
+ 
++    # ------------------------------------------------------------------ behind StudioHub
++
++    hub: bool = False
++    """Run behind StudioHub (STUDIO_HUB=on): StudioHub signs people in and says what role they
++    have; its accounts are LedgerStudio's accounts. See hub.py."""
++
++    hub_root: Path | None = None
++    """Behind StudioHub: the data folder it shares with every app. Each account's books go in
++    `<hub_root>/<account>/ledger/books/<entity>/`; data_dir is then `<hub_root>/_apps/ledger/`,
++    for the main database (people, accounts, the list of books, API keys) and backups."""
++
++    base_path: str = ""
++    """Where the hub serves the app, e.g. /ledger (STUDIO_BASE_PATH)."""
++
++    hub_url: str = ""
++    """The hub's internal address (STUDIO_HUB_URL), for its keys and the user list."""
++
++    app_credential: str = ""
++    """This install's credential for the hub's API (STUDIO_APP_CREDENTIAL)."""
++
++    gateway_ips: tuple[str, ...] = ()
++    """The gateway's addresses (STUDIO_GATEWAY_IPS): the only ones whose X-Studio-* headers,
++    and X-Forwarded-For, are believed."""
++
+     @property
+     def secure_cookies(self) -> bool:
+         return self.base_url.startswith("https://")
+@@ -69,6 +109,9 @@ class Settings:
+         return self.data_dir / "accounts"
+ 
+     def account_folder(self, account_id: str) -> Path:
++        if self.hub and self.hub_root is not None:
++            # The hub's account folder, by its username: <hub data>/<account>/ledger/.
++            return self.hub_root / HUB_ACCOUNT_NAMES[_valid("account", account_id)] / HUB_SLUG
+         return self.accounts_dir / _valid("account", account_id)
+ 
+     def book(self, entity_id: str, account_id: str | None = None) -> Book:
+@@ -84,7 +127,11 @@ class Settings:
+         known = _PLACES.get(key)
+         if known is not None:
+             return Book(entity_id, known)
+-        if self.accounts_dir.is_dir():
++        if self.hub and self.hub_root is not None:
++            for found in self.hub_root.glob(f"*/{HUB_SLUG}/books/{entity_id}"):
++                _PLACES[key] = found
++                return Book(entity_id, found)
++        elif self.accounts_dir.is_dir():
+             for found in self.accounts_dir.glob(f"*/books/{entity_id}"):
+                 _PLACES[key] = found
+                 return Book(entity_id, found)
+@@ -108,8 +155,18 @@ class Settings:
+ 
+     @classmethod
+     def from_env(cls) -> Settings:
++        data = Path(os.environ.get("LEDGERSTUDIO_DATA_DIR", "./data")).resolve()
++        hub = os.environ.get("STUDIO_HUB", "off").strip().lower() in ("on", "1", "true", "yes")
+         return cls(
+-            data_dir=Path(os.environ.get("LEDGERSTUDIO_DATA_DIR", "./data")).resolve(),
++            data_dir=data / "_apps" / HUB_SLUG if hub else data,
++            hub=hub,
++            hub_root=data if hub else None,
++            base_path=os.environ.get("STUDIO_BASE_PATH", "").strip().rstrip("/"),
++            hub_url=os.environ.get("STUDIO_HUB_URL", "").strip().rstrip("/"),
++            app_credential=os.environ.get("STUDIO_APP_CREDENTIAL", "").strip(),
++            gateway_ips=tuple(
++                ip.strip() for ip in os.environ.get("STUDIO_GATEWAY_IPS", "").split(",") if ip.strip()
++            ),
+             base_url=os.environ.get("LEDGERSTUDIO_BASE_URL", "http://localhost:8080").rstrip("/"),
+             web_dir=Path(os.environ.get("LEDGERSTUDIO_WEB_DIR", str(_REPO_WEB))).resolve(),
+             backups=Path(os.environ["LEDGERSTUDIO_BACKUP_DIR"]).resolve()
+diff --git a/server/ledgerstudio/deps.py b/server/ledgerstudio/deps.py
+index c1ecc6f..9625193 100644
+--- a/server/ledgerstudio/deps.py
++++ b/server/ledgerstudio/deps.py
+@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
+ 
+ from .accounts import SESSION_COOKIE, load_session
+ from .auth import ALL_SCOPES, ApiKey, Principal, authenticate, check_scope
+-from .config import Book, Settings
++from .config import HUB_ACCOUNT, Book, Settings
+ from .db import connect, now, transaction
+ from .errors import ProblemError
+ 
+@@ -76,7 +76,13 @@ def identify(
+     """Who is asking: an API key if one is sent, else the logged-in person, else None.
+     FastAPI runs this once per request however many dependencies use it."""
+     if authorization:
+-        return authenticate(main, authorization)
++        key = authenticate(main, authorization)
++        scoped = HUB_ACCOUNT.get()
++        if scoped is not None and key.entity_id is not None:
++            row = main.execute("SELECT account_id FROM entities WHERE id = ?", (key.entity_id,)).fetchone()
++            if row is None or row[0] != scoped:
++                raise ProblemError(401, "unauthorized", "Invalid API key", "That key is for another account.")
++        return key
+     return session_principal(request, main, ls_session, x_csrf_token)
+ 
+ 
+diff --git a/server/ledgerstudio/entities.py b/server/ledgerstudio/entities.py
+index 75a23c0..6d3e13f 100644
+--- a/server/ledgerstudio/entities.py
++++ b/server/ledgerstudio/entities.py
+@@ -14,7 +14,7 @@ from datetime import UTC, datetime
+ from pathlib import Path
+ from typing import Any
+ 
+-from .config import Settings
++from .config import HUB_ACCOUNT, Settings
+ from .db import MAIN_MIGRATIONS, connect, migrate_book, migrate_database, now, transaction
+ from .errors import ProblemError, not_found
+ from .ids import new_id
+@@ -30,6 +30,14 @@ def entity_ids(main: sqlite3.Connection) -> list[str]:
+ 
+ 
+ def role_of(main: sqlite3.Connection, user_id: str, entity_id: str) -> str | None:
++    scoped = HUB_ACCOUNT.get()
++    if scoped is not None:  # behind StudioHub: only books in the account in hand
++        row = main.execute(
++            "SELECT m.role FROM memberships m JOIN entities e ON e.id = m.entity_id"
++            " WHERE m.user_id = ? AND m.entity_id = ? AND e.account_id = ?",
++            (user_id, entity_id, scoped),
++        ).fetchone()
++        return row["role"] if row else None
+     row = main.execute(
+         "SELECT role FROM memberships WHERE user_id = ? AND entity_id = ?", (user_id, entity_id)
+     ).fetchone()
+@@ -38,6 +46,15 @@ def role_of(main: sqlite3.Connection, user_id: str, entity_id: str) -> str | Non
+ 
+ def can_create(main: sqlite3.Connection, user_id: str) -> bool:
+     """Owners of an account can start books in it."""
++    scoped = HUB_ACCOUNT.get()
++    if scoped is not None:
++        return (
++            main.execute(
++                "SELECT 1 FROM account_members WHERE user_id = ? AND role = 'owner' AND account_id = ?",
++                (user_id, scoped),
++            ).fetchone()
++            is not None
++        )
+     row = main.execute(
+         "SELECT 1 FROM account_members WHERE user_id = ? AND role = 'owner' LIMIT 1", (user_id,)
+     ).fetchone()
+@@ -101,10 +118,11 @@ def _account(main: sqlite3.Connection, account_id: str | None) -> dict[str, Any]
+ 
+ 
+ def for_user(settings: Settings, main: sqlite3.Connection, user_id: str) -> list[dict[str, Any]]:
++    scoped = HUB_ACCOUNT.get()
+     rows = main.execute(
+         "SELECT e.*, m.role FROM entities e JOIN memberships m ON m.entity_id = e.id"
+-        " WHERE m.user_id = ? ORDER BY e.created_at, e.id",
+-        (user_id,),
++        " WHERE m.user_id = ? AND (? IS NULL OR e.account_id = ?) ORDER BY e.created_at, e.id",
++        (user_id, scoped, scoped),
+     ).fetchall()
+     found = [describe(settings, main, row, row["role"]) for row in rows]
+     return sorted(found, key=lambda e: e["name"].lower())
+diff --git a/server/ledgerstudio/hub.py b/server/ledgerstudio/hub.py
+new file mode 100644
+index 0000000..f931144
+--- /dev/null
++++ b/server/ledgerstudio/hub.py
+@@ -0,0 +1,704 @@
++"""Running behind StudioHub (STUDIO_HUB=on).
++
++StudioHub signs people in, says which apps they may open and with what role, and sends
++every request for LedgerStudio through its gateway (Caddy) at STUDIO_BASE_PATH, e.g. /ledger.
++The gateway adds X-Studio-* headers saying which account and person a request is for.
++
++StudioHub's accounts are LedgerStudio's accounts, with the same ids. Its roles are
++LedgerStudio's (owner, bookkeeper, accountant), and a person's role applies to every set of
++books in the account: an owner owns the account and all its books, a bookkeeper keeps them
++and an accountant can read them. Here LedgerStudio:
++
++- believes the headers, and X-Forwarded-For, only from the gateway (STUDIO_GATEWAY_IPS);
++- keeps each account's books in the hub's account folder,
++  `<hub data>/<username>/ledger/books/<entity>/`, and its main database (people, accounts,
++  the list of books, API keys) in `<hub data>/_apps/ledger/`;
++- knows people by the hub's id, adding anyone it hasn't met yet as they arrive;
++- gives each person one LedgerStudio session per account, kept by the server and never sent
++  to the browser, so the rest of the app (which books are open, the security token) works
++  as it does on its own;
++- shows each request only the account the gateway names: its books, its people;
++- leaves signing in, two-factor login, passwords, invitations and managing people to the hub;
++- answers the hub's own calls at /_studio/..., which the gateway never lets a browser reach,
++  checking the hub's signed token (EdDSA, keys from the hub's /.well-known/jwks.json).
++
++Without STUDIO_HUB nothing here is used, and LedgerStudio runs exactly as before.
++"""
++
++from __future__ import annotations
++
++import base64
++import hashlib
++import hmac
++import json
++import logging
++import re
++import secrets
++import sqlite3
++import threading
++import time
++import urllib.request
++from collections.abc import Awaitable, Callable, MutableMapping
++from datetime import UTC, datetime
++from http.cookies import SimpleCookie
++from typing import Annotated, Any
++from urllib.parse import quote, unquote
++
++from cryptography.exceptions import InvalidSignature
++from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
++from fastapi import APIRouter, Depends, Header, Response
++from pydantic import BaseModel, ConfigDict, Field
++from starlette.concurrency import run_in_threadpool
++
++from . import __version__
++from .accounts import ROLES as BOOK_ROLES
++from .accounts import SESSION_COOKIE, SESSION_LIFETIME
++from .config import ACCOUNT_NAME, HUB_ACCOUNT, HUB_ACCOUNT_NAMES, HUB_SLUG, Settings
++from .db import connect, now, transaction
++from .errors import PROBLEM_BASE, ProblemError, not_found
++from .ids import new_id
++from .twofactor import TRUST_COOKIE
++
++log = logging.getLogger("ledgerstudio")
++
++NO_LOCAL_PASSWORD = "!"
++"""The password hash of someone who can't log in to LedgerStudio itself: they come from the hub."""
++
++ROLES = [
++    {"id": "owner", "name": "Owner"},
++    {"id": "bookkeeper", "name": "Bookkeeper"},
++    {"id": "accountant", "name": "Accountant (read only)"},
++]
++
++MANIFEST: dict[str, Any] = {
++    "slug": HUB_SLUG,
++    "name": "LedgerStudio",
++    "version": __version__,
++    "contract": 1,
++    "roles": ROLES,
++    "default_role": "bookkeeper",
++    "port": 8080,
++    # Nothing in LedgerStudio is public: every page needs someone signed in.
++    "public_paths": [],
++    # Scripts may call the API with an API key for one of the account's sets of books.
++    "api_paths": ["/api/v1/"],
++}
++
++ASGIApp = Callable[[MutableMapping[str, Any], Any, Any], Awaitable[None]]
++
++
++def _role(value: str) -> str:
++    return value if value in BOOK_ROLES else "bookkeeper"
++
++
++def _iso(moment: datetime) -> str:
++    return moment.isoformat().replace("+00:00", "Z")
++
++
++# ---------------------------------------------------------------------------
++# Accounts: the hub's, with their folders
++
++
++def load_names(settings: Settings) -> None:
++    """At startup: every hub account LedgerStudio has, so their folders can be found."""
++    main = connect(settings.database_path)
++    try:
++        for row in main.execute("SELECT id, hub_username FROM accounts WHERE hub_username IS NOT NULL"):
++            HUB_ACCOUNT_NAMES[row["id"]] = row["hub_username"]
++    finally:
++        main.close()
++
++
++def valid_account_id(value: str) -> str:
++    if not (value.startswith("acc_") and value[4:].isalnum() and len(value) <= 40):
++        raise ValueError(f"Not an account id: {value!r}")
++    return value
++
++
++_ready: set[tuple[str, str]] = set()
++"""(main database, account id) pairs set up in this process."""
++_ready_lock = threading.Lock()
++
++
++def ensure_account(settings: Settings, account_id: str, username: str) -> None:
++    """The hub's account, as a LedgerStudio account with the same id and its folder ready."""
++    done = (str(settings.database_path), account_id)
++    if done in _ready:
++        return
++    valid_account_id(account_id)
++    if not ACCOUNT_NAME.match(username):
++        raise ProblemError(404, "no-account", "No such account")
++    with _ready_lock:
++        if done in _ready:
++            return
++        main = connect(settings.database_path)
++        try:
++            with transaction(main):
++                row = main.execute("SELECT hub_username FROM accounts WHERE id = ?", (account_id,)).fetchone()
++                if row is None:
++                    main.execute(
++                        "INSERT INTO accounts (id, name, created_at, hub_username) VALUES (?, ?, ?, ?)",
++                        (account_id, username, now(), username),
++                    )
++                elif row["hub_username"] != username:
++                    # Usernames don't change in the hub; if one ever did, the folder stays put.
++                    if row["hub_username"]:
++                        log.warning(
++                            "Account %s is %s in the hub, %s here", account_id, username, row["hub_username"]
++                        )
++                        username = row["hub_username"]
++                    else:
++                        main.execute(
++                            "UPDATE accounts SET hub_username = ? WHERE id = ?", (username, account_id)
++                        )
++        finally:
++            main.close()
++        HUB_ACCOUNT_NAMES[account_id] = username
++        settings.account_folder(account_id).mkdir(parents=True, exist_ok=True)
++        _ready.add(done)
++
++
++def account_by_name(main: sqlite3.Connection, username: str) -> str:
++    row = main.execute("SELECT id FROM accounts WHERE hub_username = ?", (username,)).fetchone()
++    if row is None:
++        raise not_found("Account", username)
++    return str(row["id"])
++
++
++# ---------------------------------------------------------------------------
++# People and their access
++
++
++def upsert_user(main: sqlite3.Connection, hub_id: str, email: str, name: str) -> str:
++    """Call inside a transaction. The person's row, created or brought up to date. Someone
++    who already has a LedgerStudio login with the same email is linked to it."""
++    email = email.strip().lower()
++    row = main.execute("SELECT id FROM users WHERE hub_user_id = ?", (hub_id,)).fetchone()
++    if row is None:
++        row = main.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
++    if row is not None:
++        main.execute(
++            "UPDATE users SET hub_user_id = ?, email = ?, name = ? WHERE id = ?",
++            (hub_id, email, name, row["id"]),
++        )
++        found: str = row["id"]
++        return found
++    user_id = new_id("user")
++    main.execute(
++        "INSERT INTO users (id, email, name, password_hash, created_at, hub_user_id)"
++        " VALUES (?, ?, ?, ?, ?, ?)",
++        (user_id, email, name, NO_LOCAL_PASSWORD, now(), hub_id),
++    )
++    return user_id
++
++
++def set_access(main: sqlite3.Connection, account_id: str, user_id: str, role: str) -> None:
++    """Call inside a transaction. The hub's role for this person, in the account and on every
++    set of books in it. The hub decides: an owner it makes a bookkeeper is one here too."""
++    main.execute(
++        "INSERT INTO account_members (account_id, user_id, role, created_at) VALUES (?, ?, ?, ?)"
++        " ON CONFLICT (account_id, user_id) DO UPDATE SET role = excluded.role",
++        (account_id, user_id, "owner" if role == "owner" else "member", now()),
++    )
++    main.execute(
++        "INSERT INTO memberships (user_id, entity_id, role, created_at)"
++        " SELECT ?, id, ?, ? FROM entities WHERE account_id = ?"
++        " ON CONFLICT (user_id, entity_id) DO UPDATE SET role = excluded.role",
++        (user_id, role, now(), account_id),
++    )
++
++
++def remove_access(main: sqlite3.Connection, account_id: str, user_id: str) -> None:
++    """Call inside a transaction. Their access to the account and its books goes; their row
++    stays, so what they recorded still says who recorded it."""
++    main.execute("DELETE FROM account_members WHERE account_id = ? AND user_id = ?", (account_id, user_id))
++    main.execute(
++        "DELETE FROM memberships WHERE user_id = ? AND entity_id IN"
++        " (SELECT id FROM entities WHERE account_id = ?)",
++        (user_id, account_id),
++    )
++    main.execute(
++        "DELETE FROM sessions WHERE user_id = ?"
++        " AND entity_id IN (SELECT id FROM entities WHERE account_id = ?)",
++        (user_id, account_id),
++    )
++
++
++def _access_matches(main: sqlite3.Connection, account_id: str, user_id: str, role: str) -> bool:
++    """Whether the person already has exactly the hub's role in the account and all its books."""
++    member = main.execute(
++        "SELECT role FROM account_members WHERE account_id = ? AND user_id = ?", (account_id, user_id)
++    ).fetchone()
++    if member is None or member["role"] != ("owner" if role == "owner" else "member"):
++        return False
++    off: int = main.execute(
++        "SELECT COUNT(*) FROM entities e LEFT JOIN memberships m ON m.entity_id = e.id AND m.user_id = ?"
++        " WHERE e.account_id = ? AND (m.role IS NULL OR m.role != ?)",
++        (user_id, account_id, role),
++    ).fetchone()[0]
++    return off == 0
++
++
++def _first_books(main: sqlite3.Connection, account_id: str, user_id: str) -> str | None:
++    """The books to open: the ones they used last, if they're in this account, else its first."""
++    row = main.execute(
++        "SELECT m.entity_id FROM memberships m JOIN entities e ON e.id = m.entity_id"
++        " JOIN users u ON u.id = m.user_id WHERE m.user_id = ? AND e.account_id = ?"
++        " ORDER BY m.entity_id = u.last_entity_id DESC, e.created_at, e.id LIMIT 1",
++        (user_id, account_id),
++    ).fetchone()
++    return row[0] if row else None
++
++
++def _secret(main: sqlite3.Connection) -> bytes:
++    """This install's key for the server-side sessions (made once)."""
++    row = main.execute("SELECT value FROM settings WHERE name = 'hub_session_key'").fetchone()
++    if row is not None:
++        return bytes.fromhex(row[0])
++    key = secrets.token_hex(32)
++    main.execute(
++        "INSERT INTO settings (name, value, updated_at) VALUES ('hub_session_key', ?, ?)"
++        " ON CONFLICT (name) DO NOTHING",
++        (key, now()),
++    )
++    found = main.execute("SELECT value FROM settings WHERE name = 'hub_session_key'").fetchone()
++    return bytes.fromhex(found[0])
++
++
++def session_for(settings: Settings, account_id: str, headers: dict[str, str]) -> str | None:
++    """The LedgerStudio session for the person the gateway names, in its account: their row,
++    access and session made or brought up to date. Returns the session's cookie value (which
++    only ever travels inside the server), or None when nobody is signed in."""
++    hub_id = headers.get("x-studio-user", "")
++    if not hub_id:
++        return None
++    email = headers.get("x-studio-email", "").strip().lower()
++    name = unquote(headers.get("x-studio-name", ""))
++    role = _role(headers.get("x-studio-role", "bookkeeper"))
++    csrf = headers.get("x-studio-csrf", "") or secrets.token_urlsafe(24)
++    main = connect(settings.database_path)
++    try:
++        with transaction(main):
++            row = main.execute(
++                "SELECT id, email, name FROM users WHERE hub_user_id = ?", (hub_id,)
++            ).fetchone()
++            if row is None or (row["email"], row["name"]) != (email, name):
++                user_id = upsert_user(main, hub_id, email, name)
++            else:
++                user_id = row["id"]
++            if not _access_matches(main, account_id, user_id, role):
++                set_access(main, account_id, user_id, role)
++            mac = hmac.new(_secret(main), f"{account_id}:{hub_id}".encode(), hashlib.sha256)
++            token = "hub." + mac.hexdigest()
++            token_hash = hashlib.sha256(token.encode()).hexdigest()
++            moment = datetime.now(UTC)
++            session = main.execute(
++                "SELECT s.entity_id, s.csrf_token, e.account_id FROM sessions s"
++                " LEFT JOIN entities e ON e.id = s.entity_id WHERE s.token_hash = ?",
++                (token_hash,),
++            ).fetchone()
++            if session is None:
++                main.execute(
++                    "INSERT INTO sessions (token_hash, user_id, entity_id, csrf_token, created_at,"
++                    " expires_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
++                    (
++                        token_hash,
++                        user_id,
++                        _first_books(main, account_id, user_id),
++                        csrf,
++                        _iso(moment),
++                        _iso(moment + SESSION_LIFETIME),
++                        _iso(moment),
++                    ),
++                )
++                main.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (_iso(moment), user_id))
++            else:
++                entity_id = session["entity_id"]
++                if entity_id is None or session["account_id"] != account_id:
++                    entity_id = _first_books(main, account_id, user_id)
++                if (entity_id, csrf) != (session["entity_id"], session["csrf_token"]):
++                    main.execute(
++                        "UPDATE sessions SET entity_id = ?, csrf_token = ?, expires_at = ?"
++                        " WHERE token_hash = ?",
++                        (entity_id, csrf, _iso(moment + SESSION_LIFETIME), token_hash),
++                    )
++    finally:
++        main.close()
++    return token
++
++
++# ---------------------------------------------------------------------------
++# The gateway: only it may say who someone is
++
++
++async def _send_problem(send: Any, status: int, kind: str, title: str, detail: str) -> None:
++    """A problem response (RFC 9457) from the ASGI layers below, before FastAPI's handlers."""
++    body = {"type": f"{PROBLEM_BASE}{kind}", "title": title, "status": status, "detail": detail}
++    await send(
++        {
++            "type": "http.response.start",
++            "status": status,
++            "headers": [(b"content-type", b"application/problem+json")],
++        }
++    )
++    await send({"type": "http.response.body", "body": json.dumps(body).encode()})
++
++
++class GatewayOnly:
++    """Outermost layer. Requests under the base path must come from the gateway; only then is
++    X-Forwarded-For used for the visitor's address (the next layer trusts the gateway alone).
++    /_studio/ (the hub's own calls, on the internal network) has its signed token instead."""
++
++    def __init__(self, app: ASGIApp, gateway_ips: tuple[str, ...]) -> None:
++        self.app = app
++        self.gateway_ips = gateway_ips
++
++    async def __call__(self, scope: MutableMapping[str, Any], receive: Any, send: Any) -> None:
++        if scope["type"] not in ("http", "websocket"):
++            return await self.app(scope, receive, send)
++        path: str = scope.get("path", "")
++        peer = (scope.get("client") or ("", 0))[0]
++        if path == "/_studio" or path.startswith("/_studio/") or peer in self.gateway_ips:
++            return await self.app(scope, receive, send)
++        await _send_problem(
++            send,
++            403,
++            "not-through-gateway",
++            "Open LedgerStudio from StudioHub",
++            "LedgerStudio is behind StudioHub here.",
++        )
++        return None
++
++
++# What the hub does instead, behind it: signing in and out, two-factor login, passwords,
++# signing up, invitations, managing people, and the install's administration.
++_HUB_DOES = [
++    (
++        frozenset({"POST", "DELETE"}),
++        re.compile(
++            r"^/api/v1/auth/(setup|login|login/code|login/resend|logout|password|register|verify|forgot"
++            r"|reset|accept|two-factor/start|two-factor/confirm|two-factor/off|trusted-devices)$"
++        ),
++    ),
++    (frozenset({"GET"}), re.compile(r"^/api/v1/auth/invitation$")),
++    (frozenset({"POST", "PUT", "PATCH", "DELETE"}), re.compile(r"^/api/v1/users(/.*)?$")),
++    (frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"}), re.compile(r"^/api/v1/admin(/.*)?$")),
++]
++
++
++def _strip_sign_in_cookies(raw: str) -> str:
++    """The browser's cookies without LedgerStudio's own sign-in ones (the hub signs people in)."""
++    jar: SimpleCookie = SimpleCookie()
++    try:
++        jar.load(raw)
++    except Exception:
++        return ""
++    ours = (SESSION_COOKIE, TRUST_COOKIE)
++    return "; ".join(f"{k}={m.coded_value}" for k, m in jar.items() if k not in ours)
++
++
++class HubScope:
++    """Inside the base path: every request is for the account the gateway names, as the
++    person it names (their server-side session is put in place of any cookie of ours)."""
++
++    def __init__(self, app: ASGIApp, settings: Settings) -> None:
++        self.app = app
++        self.settings = settings
++
++    async def __call__(self, scope: MutableMapping[str, Any], receive: Any, send: Any) -> None:
++        if scope["type"] != "http":
++            return await self.app(scope, receive, send)
++        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
++        here: str = scope.get("path", "")
++        root: str = scope.get("root_path", "")
++        if root and here.startswith(root):
++            here = here[len(root) :] or "/"
++        method: str = scope.get("method", "GET")
++        for methods, pattern in _HUB_DOES:
++            if method in methods and pattern.match(here):
++                await _send_problem(
++                    send,
++                    409,
++                    "managed-by-studiohub",
++                    "Managed in StudioHub",
++                    "Signing in, passwords and people are looked after in StudioHub.",
++                )
++                return None
++        username = headers.get("x-studio-account", "")
++        account_id = headers.get("x-studio-account-id", "")
++        try:
++            valid_account_id(account_id)
++        except ValueError:
++            account_id = ""
++        if not ACCOUNT_NAME.match(username) or not account_id:
++            await _send_problem(send, 404, "no-account", "No account", "Open LedgerStudio from StudioHub.")
++            return None
++        await run_in_threadpool(ensure_account, self.settings, account_id, username)
++        token = None
++        if not headers.get("authorization"):
++            token = await run_in_threadpool(session_for, self.settings, account_id, headers)
++        cookies = _strip_sign_in_cookies(headers.get("cookie", ""))
++        if token:
++            cookies = f"{cookies}; {SESSION_COOKIE}={token}" if cookies else f"{SESSION_COOKIE}={token}"
++        raw = [(k, v) for k, v in scope.get("headers", []) if k.lower() != b"cookie"]
++        if cookies:
++            raw.append((b"cookie", cookies.encode("latin-1")))
++        scope = dict(scope, headers=raw)
++        reset = HUB_ACCOUNT.set(account_id)
++        try:
++            await self.app(scope, receive, send)
++        finally:
++            HUB_ACCOUNT.reset(reset)
++        return None
++
++
++# ---------------------------------------------------------------------------
++# The hub's signed calls
++
++
++def _unb64(text: str) -> bytes:
++    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
++
++
++def _get_json(url: str, credential: str = "") -> dict[str, Any]:
++    headers = {"Accept": "application/json"}
++    if credential:
++        headers["Authorization"] = f"Bearer {credential}"
++    request = urllib.request.Request(url, headers=headers)
++    with urllib.request.urlopen(request, timeout=10) as response:  # the hub's internal address
++        data: dict[str, Any] = json.loads(response.read())
++        return data
++
++
++class HubKeys:
++    """The hub's public keys, fetched from its /.well-known/jwks.json and refreshed when a
++    token names a key not seen yet (at most once a minute)."""
++
++    def __init__(self, hub_url: str) -> None:
++        self.hub_url = hub_url
++        self.keys: dict[str, Ed25519PublicKey] = {}
++        self._fetched_at = 0.0
++
++    def key(self, kid: str) -> Ed25519PublicKey | None:
++        if kid not in self.keys and time.monotonic() - self._fetched_at > 60:
++            self._fetched_at = time.monotonic()
++            try:
++                document = _get_json(f"{self.hub_url}/.well-known/jwks.json")
++                self.keys = {
++                    k["kid"]: Ed25519PublicKey.from_public_bytes(_unb64(k["x"]))
++                    for k in document.get("keys", [])
++                    if k.get("kty") == "OKP" and k.get("crv") == "Ed25519"
++                }
++            except Exception:
++                log.warning("Couldn't fetch StudioHub's keys from %s", self.hub_url, exc_info=True)
++        return self.keys.get(kid)
++
++    def verify(self, token: str) -> dict[str, Any]:
++        try:
++            head, body, signature = token.split(".")
++            header = json.loads(_unb64(head))
++            claims: dict[str, Any] = json.loads(_unb64(body))
++        except ValueError as exc:
++            raise ProblemError(401, "bad-token", "Not a StudioHub token") from exc
++        key = self.key(str(header.get("kid", ""))) if header.get("alg") == "EdDSA" else None
++        if key is None:
++            raise ProblemError(401, "bad-token", "Unknown signing key")
++        try:
++            key.verify(_unb64(signature), f"{head}.{body}".encode())
++        except InvalidSignature as exc:
++            raise ProblemError(401, "bad-token", "Bad signature") from exc
++        if not isinstance(claims.get("exp"), int) or claims["exp"] < time.time() - 5:
++            raise ProblemError(401, "bad-token", "Expired token")
++        if claims.get("aud") != HUB_SLUG:
++            raise ProblemError(401, "bad-token", "Token for another app")
++        return claims
++
++
++def report_started(settings: Settings, attempts: int = 12, wait: float = 5.0) -> None:
++    """Tell the hub which version is running (best effort). Freshly installed, the app starts
++    before the hub has stored its credential, so it tries for a minute."""
++    if not settings.hub_url or not settings.app_credential:
++        return
++    body = json.dumps({"type": "started", "payload": {"version": __version__}}).encode()
++    for attempt in range(attempts):
++        request = urllib.request.Request(
++            f"{settings.hub_url}/_hub/api/apps/{HUB_SLUG}/events",
++            data=body,
++            method="POST",
++            headers={
++                "Content-Type": "application/json",
++                "Authorization": f"Bearer {settings.app_credential}",
++            },
++        )
++        try:
++            with urllib.request.urlopen(request, timeout=10) as response:  # the hub's internal address
++                response.read()
++            return
++        except (OSError, ValueError):
++            if attempt + 1 < attempts:
++                time.sleep(wait)
++    log.info("Couldn't tell StudioHub this version started; carrying on")
++
++
++class UserDocument(BaseModel):
++    """What the hub sends for a person (SCIM-style names)."""
++
++    model_config = ConfigDict(extra="ignore")
++    id: Annotated[str, Field(min_length=1, max_length=100)]
++    userName: Annotated[str, Field(min_length=3, max_length=320)]
++    name: dict[str, str] = Field(default_factory=dict)
++    active: bool = True
++    role: str = "bookkeeper"
++
++
++class Provision(BaseModel):
++    model_config = ConfigDict(extra="ignore")
++    account_id: Annotated[str, Field(min_length=5, max_length=40)]
++
++
++def _hub_user(main: sqlite3.Connection, hub_id: str) -> str | None:
++    row = main.execute("SELECT id FROM users WHERE hub_user_id = ?", (hub_id,)).fetchone()
++    return str(row["id"]) if row else None
++
++
++def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
++    """/_studio/...: called by the hub on the internal network, never through the gateway."""
++    router = APIRouter(prefix="/_studio", include_in_schema=False)
++
++    def hub_call(authorization: Annotated[str | None, Header()] = None) -> dict[str, Any]:
++        token = (authorization or "").removeprefix("Bearer ").strip()
++        if not token:
++            raise ProblemError(401, "bad-token", "StudioHub's signed token is missing")
++        return keys.verify(token)
++
++    signed = [Depends(hub_call)]
++
++    def main_db() -> sqlite3.Connection:
++        return connect(settings.database_path)
++
++    @router.get("/manifest")
++    def manifest() -> dict[str, Any]:
++        return MANIFEST
++
++    @router.get("/health")
++    def health() -> dict[str, Any]:
++        return {"status": "ok", "version": __version__}
++
++    @router.post("/accounts/{account}/provision", dependencies=signed)
++    def provision(account: str, body: Provision) -> dict[str, Any]:
++        try:
++            valid_account_id(body.account_id)
++        except ValueError as exc:
++            raise ProblemError(422, "bad-account", "Not an account id") from exc
++        ensure_account(settings, body.account_id, account)
++        return {"account": account, "provisioned": True}
++
++    @router.post("/accounts/{account}/deprovision", status_code=204, dependencies=signed)
++    def deprovision(account: str) -> Response:
++        # The hub stops sending anyone; the books stay until the account is deleted.
++        return Response(status_code=204)
++
++    @router.put("/accounts/{account}/users/{user_id}", dependencies=signed)
++    def put_user(account: str, user_id: str, body: UserDocument) -> dict[str, Any]:
++        main = main_db()
++        try:
++            account_id = account_by_name(main, account)
++            with transaction(main):
++                local_id = upsert_user(main, user_id, body.userName, body.name.get("formatted", ""))
++                if body.active:
++                    set_access(main, account_id, local_id, _role(body.role))
++                else:
++                    remove_access(main, account_id, local_id)
++        finally:
++            main.close()
++        return {"id": local_id}
++
++    @router.delete("/accounts/{account}/users/{user_id}", status_code=204, dependencies=signed)
++    def delete_user(account: str, user_id: str) -> Response:
++        """Their access is gone; their row stays, so what they recorded still says who did it."""
++        main = main_db()
++        try:
++            account_id = account_by_name(main, account)
++            with transaction(main):
++                local_id = _hub_user(main, user_id)
++                if local_id:
++                    remove_access(main, account_id, local_id)
++        finally:
++            main.close()
++        return Response(status_code=204)
++
++    @router.post("/accounts/{account}/sessions/revoke", status_code=204, dependencies=signed)
++    def revoke(account: str) -> Response:
++        # The gateway checks every request with the hub, so nothing here outlives a sign-out.
++        return Response(status_code=204)
++
++    @router.post("/accounts/{account}/sync", dependencies=signed)
++    def sync(account: str) -> dict[str, Any]:
++        """Bring the account's people in line with the hub's list."""
++        if not settings.hub_url or not settings.app_credential:
++            raise ProblemError(409, "no-hub", "STUDIO_HUB_URL and STUDIO_APP_CREDENTIAL aren't set")
++        listed = _get_json(
++            f"{settings.hub_url}/_hub/api/apps/{HUB_SLUG}/accounts/{quote(account)}/users",
++            settings.app_credential,
++        )
++        people = [UserDocument.model_validate(u) for u in listed.get("users", [])]
++        main = main_db()
++        try:
++            account_id = account_by_name(main, account)
++            with transaction(main):
++                keep = []
++                for person in people:
++                    local_id = upsert_user(main, person.id, person.userName, person.name.get("formatted", ""))
++                    set_access(main, account_id, local_id, _role(person.role))
++                    keep.append(local_id)
++                gone = main.execute(
++                    "SELECT m.user_id FROM account_members m JOIN users u ON u.id = m.user_id"
++                    f" WHERE m.account_id = ? AND u.hub_user_id IS NOT NULL"
++                    f" AND m.user_id NOT IN ({','.join('?' * len(keep)) or "''"})",
++                    [account_id, *keep],
++                ).fetchall()
++                for row in gone:
++                    remove_access(main, account_id, row["user_id"])
++        finally:
++            main.close()
++        return {"users": len(people)}
++
++    @router.get("/accounts/{account}/local-users", dependencies=signed)
++    def local_users(account: str) -> dict[str, Any]:
++        """The account's people who log in with a LedgerStudio password, for the hub to move
++        over. Never their password hashes."""
++        main = main_db()
++        try:
++            account_id = account_by_name(main, account)
++            rows = main.execute(
++                "SELECT u.id, u.email, u.name, m.role FROM users u"
++                " JOIN account_members m ON m.user_id = u.id"
++                " WHERE m.account_id = ? AND u.password_hash != ? ORDER BY u.created_at",
++                (account_id, NO_LOCAL_PASSWORD),
++            ).fetchall()
++        finally:
++            main.close()
++        return {
++            "data": [{"id": r["id"], "email": r["email"], "name": r["name"], "role": r["role"]} for r in rows]
++        }
++
++    @router.delete("/accounts/{account}/local-users/{local_id}", status_code=204, dependencies=signed)
++    def delete_local(account: str, local_id: str) -> Response:
++        """They've chosen a StudioHub password: their LedgerStudio login goes, their row stays."""
++        main = main_db()
++        try:
++            account_id = account_by_name(main, account)
++            with transaction(main):
++                changed = main.execute(
++                    "UPDATE users SET password_hash = ? WHERE id = ?"
++                    " AND id IN (SELECT user_id FROM account_members WHERE account_id = ?)",
++                    (NO_LOCAL_PASSWORD, local_id, account_id),
++                ).rowcount
++                if changed:
++                    main.execute("DELETE FROM sessions WHERE user_id = ?", (local_id,))
++                    main.execute("DELETE FROM trusted_devices WHERE user_id = ?", (local_id,))
++        finally:
++            main.close()
++        return Response(status_code=204 if changed else 404)
++
++    return router
+diff --git a/server/ledgerstudio/migrations_main/007_hub.sql b/server/ledgerstudio/migrations_main/007_hub.sql
+new file mode 100644
+index 0000000..6c0a24c
+--- /dev/null
++++ b/server/ledgerstudio/migrations_main/007_hub.sql
+@@ -0,0 +1,10 @@
++-- 0.9.17 behind StudioHub. The hub signs people in and keeps the list of accounts; LedgerStudio
++-- keeps its own rows for them, linked by the hub's ids. Unused when LedgerStudio runs alone.
++
++-- A person from the hub. Someone who had a LedgerStudio login is linked to it by email.
++ALTER TABLE users ADD COLUMN hub_user_id TEXT;
++CREATE UNIQUE INDEX users_by_hub_id ON users (hub_user_id) WHERE hub_user_id IS NOT NULL;
++
++-- The hub account's username, which names its folder: <hub data>/<username>/ledger/.
++ALTER TABLE accounts ADD COLUMN hub_username TEXT;
++CREATE UNIQUE INDEX accounts_by_hub_username ON accounts (hub_username) WHERE hub_username IS NOT NULL;
+diff --git a/server/ledgerstudio/tenancy.py b/server/ledgerstudio/tenancy.py
+index 194b151..e890424 100644
+--- a/server/ledgerstudio/tenancy.py
++++ b/server/ledgerstudio/tenancy.py
+@@ -19,7 +19,7 @@ import shutil
+ import sqlite3
+ from typing import Any
+ 
+-from .config import Settings
++from .config import HUB_ACCOUNT, Settings
+ from .db import now, transaction
+ from .errors import ProblemError, not_found
+ from .ids import new_id
+@@ -64,6 +64,9 @@ def of_entity(main: sqlite3.Connection, entity_id: str) -> str | None:
+ def role_in(main: sqlite3.Connection, user_id: str, account_id: str | None) -> str | None:
+     if not account_id:
+         return None
++    scoped = HUB_ACCOUNT.get()
++    if scoped is not None and account_id != scoped:
++        return None
+     row = main.execute(
+         "SELECT role FROM account_members WHERE user_id = ? AND account_id = ?", (user_id, account_id)
+     ).fetchone()
+@@ -75,8 +78,9 @@ def owned(main: sqlite3.Connection, user_id: str) -> list[str]:
+         r[0]
+         for r in main.execute(
+             "SELECT m.account_id FROM account_members m JOIN accounts a ON a.id = m.account_id"
+-            " WHERE m.user_id = ? AND m.role = 'owner' ORDER BY a.created_at, a.id",
+-            (user_id,),
++            " WHERE m.user_id = ? AND m.role = 'owner' AND (? IS NULL OR a.id = ?)"
++            " ORDER BY a.created_at, a.id",
++            (user_id, HUB_ACCOUNT.get(), HUB_ACCOUNT.get()),
+         )
+     ]
+ 
+@@ -86,8 +90,9 @@ def for_user(main: sqlite3.Connection, user_id: str) -> list[dict[str, Any]]:
+         {"id": r["id"], "name": r["name"], "role": r["role"], "status": r["status"]}
+         for r in main.execute(
+             "SELECT a.id, a.name, a.status, m.role FROM account_members m"
+-            " JOIN accounts a ON a.id = m.account_id WHERE m.user_id = ? ORDER BY a.created_at, a.id",
+-            (user_id,),
++            " JOIN accounts a ON a.id = m.account_id WHERE m.user_id = ? AND (? IS NULL OR a.id = ?)"
++            " ORDER BY a.created_at, a.id",
++            (user_id, HUB_ACCOUNT.get(), HUB_ACCOUNT.get()),
+         )
+     ]
+ 
+diff --git a/server/ledgerstudio/web.py b/server/ledgerstudio/web.py
+index 9e674d9..dfe1527 100644
+--- a/server/ledgerstudio/web.py
++++ b/server/ledgerstudio/web.py
+@@ -7,6 +7,8 @@ work on reload and from bookmarks.
+ 
+ from __future__ import annotations
+ 
++import json
++
+ from fastapi import APIRouter, Request
+ from fastapi.responses import FileResponse, HTMLResponse, Response
+ from starlette.exceptions import HTTPException as StarletteHTTPException
+@@ -34,4 +36,19 @@ def web_app(path: str, request: Request) -> Response:
+     candidate = (root / path).resolve()
+     if path and candidate.is_file() and candidate.is_relative_to(root.resolve()):
+         return FileResponse(candidate, headers={"Cache-Control": "no-cache"})
++    if settings.hub:
++        page = behind_hub(index.read_text(encoding="utf-8"), settings)
++        return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
+     return FileResponse(index, headers={"Cache-Control": "no-cache"})
++
++
++def behind_hub(page: str, settings: Settings) -> str:
++    """The page as StudioHub serves it: under the base path, with the hub's bar on top."""
++    base = settings.base_path
++    page = page.replace('href="/styles.css"', f'href="{base}/styles.css"')
++    page = page.replace('src="/app.js"', f'src="{base}/app.js"')
++    studio = json.dumps({"base": base, "hub": True}).replace("</", "<\\/")
++    extra = (
++        f'  <script>window.__STUDIO__ = {studio};</script>\n  <script src="/_hub/bar.js" defer></script>\n'
++    )
++    return page.replace("</head>", extra + "</head>", 1)
+diff --git a/server/pyproject.toml b/server/pyproject.toml
+index 665c0b6..cfbce72 100644
+--- a/server/pyproject.toml
++++ b/server/pyproject.toml
+@@ -1,6 +1,6 @@
+ [project]
+ name = "ledgerstudio"
+-version = "0.9.16"
++version = "0.9.17"
+ description = "Free, self-hosted bookkeeping for people starting out"
+ readme = "README.md"
+ license = "MIT"
+@@ -12,6 +12,7 @@ dependencies = [
+   "email-validator>=2.1",
+   "python-multipart>=0.0.9",
+   "fpdf2>=2.7",
++  "cryptography>=43",  # checking StudioHub's signed calls
+   "httpx>=0.27",  # the sample company is built through the app's own API
+ ]
+ 
+diff --git a/server/tests/test_hub.py b/server/tests/test_hub.py
+new file mode 100644
+index 0000000..5653c30
+--- /dev/null
++++ b/server/tests/test_hub.py
+@@ -0,0 +1,435 @@
++"""Behind StudioHub: its accounts and people are LedgerStudio's, sign-in comes from the
++gateway, each account's books are in the hub's account folder, each request sees only its
++own account, and the hub's calls are signed."""
++
++from __future__ import annotations
++
++import base64
++import json
++import time
++from collections.abc import Iterator
++from pathlib import Path
++from typing import Any
++
++import pytest
++from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
++from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
++from fastapi.testclient import TestClient
++
++from ledgerstudio import hub
++from ledgerstudio.accounts import hash_password
++from ledgerstudio.app import create_app
++from ledgerstudio.auth import create_key, parse_scopes
++from ledgerstudio.config import HUB_ACCOUNT_NAMES, Settings
++from ledgerstudio.db import connect, transaction
++
++KEY = Ed25519PrivateKey.generate()
++KID = "kid_test"
++CSRF = "hub-csrf-token"
++ACME = "acc_01JACMEBAKERY0000000000000"
++OTHER = "acc_01JOTHERSHOP00000000000000"
++IDS = {"acme-bakery": ACME, "other-shop": OTHER}
++HUB_USERS: dict[str, Any] = {"users": []}
++BASE = "/ledger/api/v1"
++
++
++def _b64(data: bytes) -> str:
++    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
++
++
++def token(aud: str = "ledger", exp_in: int = 120, key: Ed25519PrivateKey = KEY) -> str:
++    """A token the way StudioHub signs its calls (studiohub/jws.py)."""
++    issued = int(time.time())
++    parts = [
++        _b64(json.dumps(p, separators=(",", ":")).encode())
++        for p in (
++            {"alg": "EdDSA", "typ": "JWT", "kid": KID},
++            {"aud": aud, "iat": issued, "exp": issued + exp_in},
++        )
++    ]
++    signing_input = ".".join(parts)
++    return f"{signing_input}.{_b64(key.sign(signing_input.encode()))}"
++
++
++def signed() -> dict[str, str]:
++    return {"Authorization": f"Bearer {token()}"}
++
++
++def person(
++    account: str = "acme-bakery",
++    user: str = "usr_ada",
++    role: str = "owner",
++    email: str = "Ada@Example.com",
++    write: bool = True,
++) -> dict[str, str]:
++    """The headers the gateway adds for a signed-in person (and, for changes, the security
++    token the page sends back, which the gateway has already checked)."""
++    headers = {
++        "X-Studio-Account": account,
++        "X-Studio-Account-Id": IDS[account],
++        "X-Studio-User": user,
++        "X-Studio-Email": email,
++        "X-Studio-Name": "Ada%20Lovelace",
++        "X-Studio-Role": role,
++        "X-Studio-Csrf": CSRF,
++    }
++    if write:
++        headers["X-CSRF-Token"] = CSRF
++    return headers
++
++
++@pytest.fixture(autouse=True)
++def _forget_names() -> Iterator[None]:
++    yield
++    HUB_ACCOUNT_NAMES.clear()
++    hub._ready.clear()
++
++
++@pytest.fixture
++def behind(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
++    web = tmp_path / "web"
++    web.mkdir()
++    (web / "index.html").write_text(
++        '<!doctype html><html><head><link rel="stylesheet" href="/styles.css">'
++        '<script type="module" src="/app.js"></script></head><body></body></html>'
++    )
++    jwks = {"keys": [{"kty": "OKP", "crv": "Ed25519", "kid": KID,
++                      "x": _b64(KEY.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw))}]}  # fmt: skip
++
++    def fake_hub(url: str, credential: str = "") -> dict[str, Any]:
++        if url == "http://hub:8090/.well-known/jwks.json":
++            return jwks
++        assert credential == "shc_secret"
++        assert url == "http://hub:8090/_hub/api/apps/ledger/accounts/acme-bakery/users"
++        return HUB_USERS
++
++    monkeypatch.setattr(hub, "_get_json", fake_hub)
++    root = tmp_path / "data"
++    return Settings(
++        data_dir=root / "_apps" / "ledger",
++        hub_root=root,
++        web_dir=web,
++        base_url="https://studio.acme.test/ledger",
++        scheduler=False,
++        hub=True,
++        base_path="/ledger",
++        hub_url="http://hub:8090",
++        app_credential="shc_secret",
++        gateway_ips=("testclient",),
++    )
++
++
++@pytest.fixture
++def client(behind: Settings) -> Iterator[TestClient]:
++    with TestClient(create_app(behind)) as test_client:
++        yield test_client
++
++
++def main_row(settings: Settings, sql: str, *args: Any) -> Any:
++    conn = connect(settings.database_path)
++    try:
++        return conn.execute(sql, args).fetchone()
++    finally:
++        conn.close()
++
++
++def new_books(client: TestClient, name: str, **who: Any) -> str:
++    response = client.post(f"{BASE}/entities", json={"name": name}, headers=person(**who))
++    assert response.status_code == 201, response.text
++    entity_id: str = response.json()["entity_id"]
++    return entity_id
++
++
++def test_only_the_gateway_gets_in(behind: Settings) -> None:
++    with TestClient(create_app(behind), client=("172.31.250.9", 4000)) as other:
++        response = other.get(f"{BASE}/auth/status", headers=person())
++        assert response.status_code == 403
++        assert response.json()["title"] == "Open LedgerStudio from StudioHub"
++        # The hub's own calls come over the internal network, with its signature instead.
++        assert other.get("/_studio/health").json() == {"status": "ok", "version": hub.__version__}
++        assert other.get("/_studio/manifest").json()["slug"] == "ledger"
++
++
++def test_the_manifest_offers_ledgerstudios_roles(client: TestClient) -> None:
++    manifest = client.get("/_studio/manifest").json()
++    assert [r["id"] for r in manifest["roles"]] == ["owner", "bookkeeper", "accountant"]
++    assert manifest["default_role"] == "bookkeeper"
++    assert manifest["api_paths"] == ["/api/v1/"]
++    assert manifest["public_paths"] == []
++
++
++def test_the_hubs_owner_starts_books_in_the_hubs_folder(client: TestClient, behind: Settings) -> None:
++    status = client.get(f"{BASE}/auth/status", headers=person(write=False)).json()
++    assert status["hub"] is True and status["setup_required"] is False
++    me = status["user"]
++    assert me["user"]["email"] == "ada@example.com" and me["user"]["name"] == "Ada Lovelace"
++    assert me["csrf_token"] == CSRF
++    assert me["can_create_entities"] is True and me["entities"] == [] and me["is_admin"] is False
++    assert [a["id"] for a in me["accounts"]] == [ACME]
++
++    entity_id = new_books(client, "Acme Bakery")
++    folder = behind.hub_root / "acme-bakery" / "ledger" / "books" / entity_id  # type: ignore[operator]
++    assert (folder / "ledgerstudio.db").is_file()
++    assert (behind.data_dir / "ledgerstudio.db").is_file()  # the main database is the app's own
++    me = client.get(f"{BASE}/auth/me", headers=person(write=False)).json()
++    assert me["entity_id"] == entity_id
++    assert [(e["id"], e["role"]) for e in me["entities"]] == [(entity_id, "owner")]
++    assert main_row(behind, "SELECT hub_username FROM accounts WHERE id = ?", ACME)[0] == "acme-bakery"
++
++    # Works with the books like on its own: the setup questions, then the books themselves.
++    setup = client.post(f"{BASE}/setup", json={"name": "Acme Bakery", "country": "AU"}, headers=person())
++    assert setup.status_code in (200, 201), setup.text
++    org = client.get(f"{BASE}/organisation", headers=person(write=False)).json()
++    assert org["name"] == "Acme Bakery" and org["country"] == "AU"
++
++
++def test_the_hub_says_what_role_on_every_set_of_books(client: TestClient, behind: Settings) -> None:
++    first = new_books(client, "First")
++    second = new_books(client, "Second")
++    bea = person(user="usr_bea", role="bookkeeper", email="bea@example.com", write=False)
++    me = client.get(f"{BASE}/auth/me", headers=bea).json()
++    assert {(e["id"], e["role"]) for e in me["entities"]} == {(first, "bookkeeper"), (second, "bookkeeper")}
++    assert me["can_create_entities"] is False
++    assert (
++        client.post(
++            f"{BASE}/entities", json={"name": "Mine"}, headers={**bea, "X-CSRF-Token": CSRF}
++        ).status_code
++        == 403
++    )
++
++    # An accountant can read the books and change nothing.
++    cal = person(user="usr_cal", role="accountant", email="cal@example.com")
++    assert client.get(f"{BASE}/contacts", headers=cal).status_code == 200
++    assert client.post(f"{BASE}/contacts", json={"name": "Flour Co"}, headers=cal).status_code == 403
++    assert (
++        client.post(
++            f"{BASE}/contacts", json={"name": "Flour Co"}, headers=bea | {"X-CSRF-Token": CSRF}
++        ).status_code
++        == 201
++    )
++
++    # The hub decides: an owner it makes a bookkeeper is one on all the books, even ones they started.
++    me = client.get(f"{BASE}/auth/me", headers=person(role="bookkeeper", write=False)).json()
++    assert {e["role"] for e in me["entities"]} == {"bookkeeper"}
++    assert me["can_create_entities"] is False
++    assert main_row(behind, "SELECT role FROM account_members WHERE account_id = ? AND user_id ="
++                    " (SELECT id FROM users WHERE hub_user_id = 'usr_ada')", ACME)[0] == "member"  # fmt: skip
++
++
++def test_each_request_sees_only_its_own_account(client: TestClient) -> None:
++    acme = new_books(client, "Acme")
++    other = new_books(client, "Other", account="other-shop")
++    me = client.get(f"{BASE}/auth/me", headers=person(write=False)).json()
++    assert [e["id"] for e in me["entities"]] == [acme]
++    assert [a["id"] for a in me["accounts"]] == [ACME]
++    listed = client.get(f"{BASE}/entities", headers=person(write=False)).json()
++    assert [e["id"] for e in listed["data"]] == [acme]
++    # Another account's books can't be opened from this one, even by the same person.
++    assert client.post(f"{BASE}/entities/{other}/open", headers=person()).status_code == 404
++    there = client.get(f"{BASE}/auth/me", headers=person(account="other-shop", write=False)).json()
++    assert [e["id"] for e in there["entities"]] == [other] and there["entity_id"] == other
++    # Each account keeps its own open books.
++    assert client.get(f"{BASE}/auth/me", headers=person(write=False)).json()["entity_id"] == acme
++
++
++def test_no_account_or_no_person_means_no_way_in(client: TestClient) -> None:
++    assert client.get(f"{BASE}/auth/me").status_code == 404
++    nobody = {"X-Studio-Account": "acme-bakery", "X-Studio-Account-Id": ACME}
++    assert client.get(f"{BASE}/auth/me", headers=nobody).status_code == 401
++    assert client.get(f"{BASE}/auth/status", headers=nobody).json()["user"] is None
++    bad = {**person(), "X-Studio-Account": "Not An Account!"}
++    assert client.get(f"{BASE}/auth/me", headers=bad).status_code == 404
++
++
++def test_the_hub_looks_after_signing_in_and_people(client: TestClient, behind: Settings) -> None:
++    new_books(client, "Acme")
++    for method, path in [
++        ("POST", "/auth/login"),
++        ("POST", "/auth/setup"),
++        ("POST", "/auth/logout"),
++        ("POST", "/auth/password"),
++        ("POST", "/auth/register"),
++        ("POST", "/auth/two-factor/start"),
++        ("POST", "/users"),
++        ("PATCH", "/users/usr_x"),
++        ("PUT", "/users/two-factor"),
++        ("GET", "/admin/accounts"),
++        ("POST", "/admin/invitations"),
++    ]:
++        response = client.request(method, BASE + path, headers=person(), json={})
++        assert response.status_code == 409, (method, path, response.text)
++        assert response.json()["title"] == "Managed in StudioHub"
++    # Seeing who has access is fine.
++    assert client.get(f"{BASE}/users", headers=person(write=False)).status_code == 200
++
++
++def test_cookies_of_its_own_are_ignored(client: TestClient, behind: Settings) -> None:
++    """Only the gateway says who someone is: a LedgerStudio session cookie from the browser is
++    dropped, and the server-side session never reaches the browser."""
++    new_books(client, "Acme")
++    response = client.get(f"{BASE}/auth/me", headers=person(write=False))
++    assert "set-cookie" not in response.headers
++    client.cookies.set("ls_session", "hub.forged")
++    assert (
++        client.get(
++            f"{BASE}/auth/me", headers={"X-Studio-Account": "acme-bakery", "X-Studio-Account-Id": ACME}
++        ).status_code
++        == 401
++    )
++    client.cookies.clear()
++    # Changes still need the session's security token (the gateway checks it too).
++    assert client.post(f"{BASE}/contacts", json={"name": "x"}, headers=person(write=False)).status_code == 403
++
++
++def test_api_keys_work_on_their_own_account_only(client: TestClient, behind: Settings) -> None:
++    acme = new_books(client, "Acme")
++    other = new_books(client, "Other", account="other-shop")
++    conn = connect(behind.database_path)
++    with transaction(conn):
++        acme_key = create_key(conn, "script", parse_scopes("read write"), acme).token
++        other_key = create_key(conn, "script", parse_scopes("read write"), other).token
++    conn.close()
++    account = {"X-Studio-Account": "acme-bakery", "X-Studio-Account-Id": ACME}
++    ok = client.get(f"{BASE}/contacts", headers={**account, "Authorization": f"Bearer {acme_key}"})
++    assert ok.status_code == 200, ok.text
++    wrong = client.get(f"{BASE}/contacts", headers={**account, "Authorization": f"Bearer {other_key}"})
++    assert wrong.status_code == 401
++
++
++def test_the_page_is_served_under_the_base_path(client: TestClient) -> None:
++    page = client.get("/ledger/invoices", headers=person(write=False)).text
++    assert 'href="/ledger/styles.css"' in page and 'src="/ledger/app.js"' in page
++    assert 'window.__STUDIO__ = {"base": "/ledger", "hub": true}' in page
++    assert '<script src="/_hub/bar.js" defer></script>' in page
++
++
++def test_the_hubs_calls_need_its_signature(client: TestClient, behind: Settings) -> None:
++    body = {"account_id": ACME}
++    path = "/_studio/accounts/acme-bakery/provision"
++    assert client.post(path, json=body).status_code == 401
++    assert (
++        client.post(path, json=body, headers={"Authorization": f"Bearer {token(aud='mail')}"}).status_code
++        == 401
++    )
++    assert (
++        client.post(path, json=body, headers={"Authorization": f"Bearer {token(exp_in=-60)}"}).status_code
++        == 401
++    )
++    stranger = Ed25519PrivateKey.generate()
++    assert (
++        client.post(path, json=body, headers={"Authorization": f"Bearer {token(key=stranger)}"}).status_code
++        == 401
++    )
++    done = client.post(path, json=body, headers=signed())
++    assert done.json() == {"account": "acme-bakery", "provisioned": True}
++    assert (behind.hub_root / "acme-bakery" / "ledger").is_dir()  # type: ignore[operator]
++
++
++def test_the_hub_keeps_people_in_step(client: TestClient, behind: Settings) -> None:
++    first = new_books(client, "Acme")
++    put = client.put(
++        "/_studio/accounts/acme-bakery/users/usr_bea",
++        json={
++            "id": "usr_bea",
++            "userName": "Bea@Example.com",
++            "name": {"formatted": "Bea"},
++            "role": "accountant",
++        },
++        headers=signed(),
++    )
++    assert put.status_code == 200, put.text
++    bea = put.json()["id"]
++    assert (
++        main_row(behind, "SELECT role FROM memberships WHERE user_id = ? AND entity_id = ?", bea, first)[0]
++        == "accountant"
++    )
++    assert main_row(behind, "SELECT password_hash FROM users WHERE id = ?", bea)[0] == hub.NO_LOCAL_PASSWORD
++
++    # Books started later are theirs too, with their role, as soon as they next arrive.
++    second = new_books(client, "Second")
++    me = client.get(
++        f"{BASE}/auth/me",
++        headers=person(user="usr_bea", role="accountant", email="bea@example.com", write=False),
++    ).json()
++    assert {(e["id"], e["role"]) for e in me["entities"]} == {(first, "accountant"), (second, "accountant")}
++
++    assert client.delete("/_studio/accounts/acme-bakery/users/usr_bea", headers=signed()).status_code == 204
++    assert main_row(behind, "SELECT COUNT(*) FROM memberships WHERE user_id = ?", bea)[0] == 0
++    assert main_row(behind, "SELECT COUNT(*) FROM users WHERE id = ?", bea)[0] == 1  # kept for the records
++
++    # Resync: the hub's list is the answer.
++    HUB_USERS["users"] = [
++        {"id": "usr_cal", "userName": "cal@example.com", "name": {"formatted": "Cal"}, "role": "bookkeeper"}
++    ]
++    try:
++        synced = client.post("/_studio/accounts/acme-bakery/sync", headers=signed())
++        assert synced.json() == {"users": 1}
++    finally:
++        HUB_USERS["users"] = []
++    cal = main_row(behind, "SELECT id FROM users WHERE hub_user_id = 'usr_cal'")[0]
++    assert (
++        main_row(behind, "SELECT role FROM memberships WHERE user_id = ? AND entity_id = ?", cal, first)[0]
++        == "bookkeeper"
++    )
++    # Ada wasn't on the list, so her access went too.
++    ada = main_row(behind, "SELECT id FROM users WHERE hub_user_id = 'usr_ada'")[0]
++    assert main_row(behind, "SELECT COUNT(*) FROM account_members WHERE user_id = ?", ada)[0] == 0
++
++
++def test_logins_move_to_the_hub(client: TestClient, behind: Settings) -> None:
++    first = new_books(client, "Acme")
++    conn = connect(behind.database_path)
++    with transaction(conn):
++        conn.execute(
++            "INSERT INTO users (id, email, name, password_hash, created_at) VALUES"
++            " ('usr_old', 'dee@example.com', 'Dee', ?, '2026-01-01T00:00:00Z')",
++            (hash_password("a long old password"),),
++        )
++        conn.execute(
++            "INSERT INTO account_members (account_id, user_id, role, created_at) VALUES (?, 'usr_old', 'member', '2026')",
++            (ACME,),
++        )
++        conn.execute(
++            "INSERT INTO memberships (user_id, entity_id, role, created_at) VALUES ('usr_old', ?, 'bookkeeper', '2026')",
++            (first,),
++        )
++    conn.close()
++    listed = client.get("/_studio/accounts/acme-bakery/local-users", headers=signed()).json()
++    assert listed == {
++        "data": [{"id": "usr_old", "email": "dee@example.com", "name": "Dee", "role": "member"}]
++    }
++    assert (
++        client.delete("/_studio/accounts/acme-bakery/local-users/usr_old", headers=signed()).status_code
++        == 204
++    )
++    assert client.get("/_studio/accounts/acme-bakery/local-users", headers=signed()).json() == {"data": []}
++    # When she arrives from the hub, she's linked to her old row by email, records and all.
++    me = client.get(
++        f"{BASE}/auth/me",
++        headers=person(user="usr_dee", role="bookkeeper", email="dee@example.com", write=False),
++    ).json()
++    assert me["user"]["id"] == "usr_old"
++
++
++def test_the_sample_company_works_behind_the_hub(client: TestClient, behind: Settings) -> None:
++    made = client.post(f"{BASE}/entities/sample", json={"country": "AU"}, headers=person())
++    assert made.status_code == 201, made.text
++    entity_id = made.json()["entity_id"]
++    assert entity_id.startswith("ent_")
++    assert (behind.hub_root / "acme-bakery" / "ledger" / "books" / entity_id / "ledgerstudio.db").is_file()  # type: ignore[operator]
++    assert client.get(f"{BASE}/contacts", headers=person(write=False)).json()["data"]
++
++
++def test_on_its_own_nothing_changes(tmp_path: Path) -> None:
++    alone = Settings(data_dir=tmp_path / "data", scheduler=False)
++    with TestClient(create_app(alone)) as test_client:
++        status = test_client.get("/api/v1/auth/status").json()
++        assert status["hub"] is False and status["setup_required"] is True
++        # No hub endpoints: the address is just another page of the web app.
++        assert "json" not in test_client.get("/_studio/manifest").headers.get("content-type", "")
++        assert (
++            test_client.post(
++                "/api/v1/auth/login", json={"email": "a@example.com", "password": "x"}
++            ).status_code
++            == 401
++        )
+diff --git a/web/package-lock.json b/web/package-lock.json
+index f297f6f..cca6d4b 100644
+--- a/web/package-lock.json
++++ b/web/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "ledgerstudio-web",
+-  "version": "0.9.16",
++  "version": "0.9.17",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "ledgerstudio-web",
+-      "version": "0.9.16",
++      "version": "0.9.17",
+       "license": "MIT",
+       "dependencies": {
+         "preact": "^11.2.0"
+diff --git a/web/package.json b/web/package.json
+index 906e87c..f3057c7 100644
+--- a/web/package.json
++++ b/web/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "ledgerstudio-web",
+-  "version": "0.9.16",
++  "version": "0.9.17",
+   "private": true,
+   "type": "module",
+   "license": "MIT",
+diff --git a/web/src/api.ts b/web/src/api.ts
+index 22ba989..14024f7 100644
+--- a/web/src/api.ts
++++ b/web/src/api.ts
+@@ -7,6 +7,8 @@
+  * thrown as ApiError.
+  */
+ 
++import { BASE, HUB } from './studio';
++
+ export interface FieldError {
+   location: string;
+   message: string;
+@@ -52,7 +54,7 @@ export async function api<T>(path: string, method: Method = 'GET', body?: unknow
+   if (body !== undefined) headers['Content-Type'] = 'application/json';
+   if (method !== 'GET' && csrfToken) headers['X-CSRF-Token'] = csrfToken;
+ 
+-  const response = await fetch(`/api/v1${path}`, {
++  const response = await fetch(`${BASE}/api/v1${path}`, {
+     method,
+     headers,
+     credentials: 'same-origin',
+@@ -63,7 +65,9 @@ export async function api<T>(path: string, method: Method = 'GET', body?: unknow
+   const data: unknown = await response.json().catch(() => null);
+   if (!response.ok) {
+     const problem = (data && typeof data === 'object' ? data : null) as Record<string, unknown> | null;
+-    if (response.status === 401 && !path.startsWith('/auth/')) onSignedOut?.();
++    // Behind StudioHub, reloading takes the browser through the hub's sign-in.
++    if (response.status === 401 && HUB) location.reload();
++    else if (response.status === 401 && !path.startsWith('/auth/')) onSignedOut?.();
+     throw new ApiError(response.status, problem);
+   }
+   return data as T;
+@@ -135,6 +139,8 @@ export interface AccountSummary {
+ }
+ 
+ export interface AuthStatus {
++  /** Behind StudioHub: it signs people in and looks after people and their access. */
++  hub?: boolean;
+   setup_required: boolean;
+   user: Session | null;
+   /** Who can sign up: nobody, people with an invitation, or anyone. */
+@@ -489,7 +495,7 @@ export interface Attachment {
+ export async function uploadForm<T>(path: string, form: FormData): Promise<T> {
+   const headers: Record<string, string> = { Accept: 'application/json' };
+   if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+-  const response = await fetch(`/api/v1${path}`, { method: 'POST', body: form, headers, credentials: 'same-origin' });
++  const response = await fetch(`${BASE}/api/v1${path}`, { method: 'POST', body: form, headers, credentials: 'same-origin' });
+   const data: unknown = await response.json().catch(() => null);
+   if (!response.ok) throw new ApiError(response.status, (data ?? null) as Record<string, unknown> | null);
+   return data as T;
+@@ -533,7 +539,7 @@ export interface BackupStatus {
+ export async function postForBlob(path: string, body: unknown): Promise<Blob> {
+   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+   if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+-  const response = await fetch(`/api/v1${path}`, { method: 'POST', body: JSON.stringify(body), headers, credentials: 'same-origin' });
++  const response = await fetch(`${BASE}/api/v1${path}`, { method: 'POST', body: JSON.stringify(body), headers, credentials: 'same-origin' });
+   if (!response.ok) {
+     const data: unknown = await response.json().catch(() => null);
+     throw new ApiError(response.status, (data ?? null) as Record<string, unknown> | null);
+diff --git a/web/src/app.tsx b/web/src/app.tsx
+index 1533a44..663826b 100644
+--- a/web/src/app.tsx
++++ b/web/src/app.tsx
+@@ -12,6 +12,7 @@ import { Shell } from './pages/Shell';
+ import { navigate, usePath } from './router';
+ import { SessionContext } from './session';
+ import { describe, Notice } from './ui';
++import { HUB } from './studio';
+ 
+ type State =
+   | { kind: 'loading' }
+@@ -38,7 +39,8 @@ export function App() {
+     onSessionEnded(signedOut);
+     api<AuthStatus>('/auth/status')
+       .then((status) => {
+-        if (status.setup_required) setState({ kind: 'setup' });
++        if (status.hub && !status.user) setState({ kind: 'error', message: 'Open LedgerStudio from StudioHub.' });
++        else if (status.setup_required) setState({ kind: 'setup' });
+         else if (status.user) signedIn(status.user);
+         else setState({ kind: 'login', status });
+       })
+@@ -63,6 +65,11 @@ export function App() {
+     }
+     case 'app': {
+       const signOut = async () => {
++        // Behind StudioHub, signing out is the hub's: back to its dashboard.
++        if (HUB) {
++          location.href = '/';
++          return;
++        }
+         await api('/auth/logout', 'POST').catch(() => undefined);
+         signedOut();
+       };
+diff --git a/web/src/audit.tsx b/web/src/audit.tsx
+index 29f320f..676e5fa 100644
+--- a/web/src/audit.tsx
++++ b/web/src/audit.tsx
+@@ -4,6 +4,7 @@
+ import { useEffect, useState } from 'preact/hooks';
+ import { api } from './api';
+ import { describe, formatDate, usePaged } from './ui';
++import { BASE } from './studio';
+ 
+ export interface AuditEntry {
+   id: string;
+@@ -310,7 +311,7 @@ export function AuditTrailReport({ from: start, to: end }: { from: string; to: s
+             {people?.areas.map((a) => <option key={a} value={a}>{a[0].toUpperCase() + a.slice(1)}</option>)}
+           </select>
+         </label>
+-        <a class="btn" href={`/api/v1/export/audit-trail.csv?from=${from}&to=${to}`} download>Download CSV</a>
++        <a class="btn" href={`${BASE}/api/v1/export/audit-trail.csv?from=${from}&to=${to}`} download>Download CSV</a>
+       </div>
+       <p class="muted small">
+         Every change is kept: who made it, when, from where, and the record before and after. Entries can't be
+diff --git a/web/src/chasing.tsx b/web/src/chasing.tsx
+index 017dd64..f32324b 100644
+--- a/web/src/chasing.tsx
++++ b/web/src/chasing.tsx
+@@ -7,6 +7,7 @@ import { formatDay, today, useMoney } from './org';
+ import { Link } from './router';
+ import { Button, Checkbox, describe, formatDate, Loading, Notice, PageHeader, useLoad } from './ui';
+ import { SideTabs } from './repeating';
++import { BASE } from './studio';
+ 
+ interface OverdueInvoice {
+   id: string;
+@@ -117,7 +118,7 @@ export function Overdue() {
+                         <td class="num">{money(d.owing)}</td>
+                         <td class="muted">{d.last_reminded ? formatDate(d.last_reminded) : 'Never'}</td>
+                         <td class="cell-actions">
+-                          <a class="link-button" href={`/api/v1/contacts/${d.contact.id}/statement.pdf`} target="_blank" rel="noopener">Statement</a>
++                          <a class="link-button" href={`${BASE}/api/v1/contacts/${d.contact.id}/statement.pdf`} target="_blank" rel="noopener">Statement</a>
+                         </td>
+                       </tr>
+                     ))}
+@@ -261,7 +262,7 @@ export function StatementCard({ contact }: { contact: Contact }) {
+       {error && <Notice tone="error">{error}</Notice>}
+       {message && <Notice tone="success">{message}</Notice>}
+       <div class="actions">
+-        <a class="btn" href={`/api/v1/contacts/${contact.id}/statement.pdf?${query}`} target="_blank" rel="noopener">PDF</a>
++        <a class="btn" href={`${BASE}/api/v1/contacts/${contact.id}/statement.pdf?${query}`} target="_blank" rel="noopener">PDF</a>
+         <Button
+           busy={busy}
+           disabled={!contact.email}
+diff --git a/web/src/entities.tsx b/web/src/entities.tsx
+index 7a9da83..7b150c7 100644
+--- a/web/src/entities.tsx
++++ b/web/src/entities.tsx
+@@ -9,6 +9,7 @@ import { Brand } from './nav';
+ import { Link, navigate } from './router';
+ import { useSession } from './session';
+ import { Button, describe, Field, Notice, useSubmit } from './ui';
++import { HUB } from './studio';
+ 
+ const COUNTRIES: Record<string, string> = { AU: 'Australia', NZ: 'New Zealand', US: 'United States' };
+ 
+@@ -296,9 +297,11 @@ export function NoBooks() {
+         {!session.can_create_entities && session.entities.length === 0 && (
+           <p class="muted small">Ask the owner of the books you work on to give you access.</p>
+         )}
+-        <p>
+-          <button type="button" class="link-button" onClick={() => void signOut()}>Log out</button>
+-        </p>
++        {!HUB && (
++          <p>
++            <button type="button" class="link-button" onClick={() => void signOut()}>Log out</button>
++          </p>
++        )}
+       </div>
+     </main>
+   );
+diff --git a/web/src/inbox.tsx b/web/src/inbox.tsx
+index d72a763..41d3f5e 100644
+--- a/web/src/inbox.tsx
++++ b/web/src/inbox.tsx
+@@ -7,6 +7,7 @@ import type { ComponentChildren } from 'preact';
+ import { useEffect, useState } from 'preact/hooks';
+ import { api, uploadForm } from './api';
+ import { Button, Notice, describe } from './ui';
++import { BASE } from './studio';
+ 
+ export interface InboxFile {
+   id: string;
+@@ -129,7 +130,7 @@ export function DropZone({ onAdded, compact = false, children }: { onAdded?: (it
+ }
+ 
+ export function fileUrl(file: InboxFile): string {
+-  return `/api/v1/attachments/${file.id}/file?inline=true`;
++  return `${BASE}/api/v1/attachments/${file.id}/file?inline=true`;
+ }
+ 
+ /** The files themselves: images shown, PDFs embedded. */
+diff --git a/web/src/nav.tsx b/web/src/nav.tsx
+index 3bdf4f8..5a64d23 100644
+--- a/web/src/nav.tsx
++++ b/web/src/nav.tsx
+@@ -10,6 +10,7 @@ import { Link, usePath } from './router';
+ import { useLabels } from './org';
+ import { useSession } from './session';
+ import { useTheme } from './theme';
++import { HUB } from './studio';
+ 
+ /** The logo. As a link it goes to the home screen. */
+ export function Brand({ link = false }: { link?: boolean }) {
+@@ -92,13 +93,16 @@ export function AppBar() {
+         >
+           Help
+         </Link>
+-        <Link
+-          href="/account"
+-          class={`app-bar__link${path === '/account' ? ' is-active' : ''}`}
+-          aria-current={path === '/account' ? 'page' : undefined}
+-        >
+-          {session.user.name || session.user.email}
+-        </Link>
++        {/* Behind StudioHub, its bar has who's signed in, their account and Sign out. */}
++        {!HUB && (
++          <Link
++            href="/account"
++            class={`app-bar__link${path === '/account' ? ' is-active' : ''}`}
++            aria-current={path === '/account' ? 'page' : undefined}
++          >
++            {session.user.name || session.user.email}
++          </Link>
++        )}
+         <button
+           type="button"
+           class="app-bar__link app-bar__button"
+@@ -108,9 +112,11 @@ export function AppBar() {
+         >
+           {theme === 'dark' ? '☀' : '☾'}
+         </button>
+-        <button type="button" class="app-bar__link app-bar__button" onClick={() => void signOut()}>
+-          Log out
+-        </button>
++        {!HUB && (
++          <button type="button" class="app-bar__link app-bar__button" onClick={() => void signOut()}>
++            Log out
++          </button>
++        )}
+       </div>
+     </header>
+   );
+diff --git a/web/src/pages/Account.tsx b/web/src/pages/Account.tsx
+index 0ac1848..7fec545 100644
+--- a/web/src/pages/Account.tsx
++++ b/web/src/pages/Account.tsx
+@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
+ import { api, type TwoFactor } from '../api';
+ import { useSession } from '../session';
+ import { Button, describe, Field, Loading, Notice, PageHeader, useLoad, useSubmit } from '../ui';
++import { HUB } from '../studio';
+ 
+ export function Account() {
+   const { session } = useSession();
+@@ -16,6 +17,14 @@ export function Account() {
+     setDone(true);
+   });
+ 
++  if (HUB) {
++    return (
++      <>
++        <PageHeader title="Your account" intro={`Signed in as ${session.user.email}.`} />
++        <Notice tone="info">Your password and two-factor login are managed in StudioHub.</Notice>
++      </>
++    );
++  }
+   return (
+     <>
+       <PageHeader title="Your account" intro={`Logged in as ${session.user.email}.`} />
+diff --git a/web/src/pages/Attachments.tsx b/web/src/pages/Attachments.tsx
+index 49c7271..636642e 100644
+--- a/web/src/pages/Attachments.tsx
++++ b/web/src/pages/Attachments.tsx
+@@ -3,6 +3,7 @@
+ import { useState } from 'preact/hooks';
+ import { api, uploadForm, type Attachment } from '../api';
+ import { Button, describe, Notice, useLoad } from '../ui';
++import { BASE } from '../studio';
+ 
+ export function Attachments({ objectType, objectId, title = 'Receipts', empty = 'No receipt attached yet.' }: {
+   objectType: string;
+@@ -40,7 +41,7 @@ export function Attachments({ objectType, objectId, title = 'Receipts', empty =
+         {items.map((a) => (
+           <li key={a.id}>
+             <span>
+-              <a href={`/api/v1/attachments/${a.id}/file`} target="_blank" rel="noopener">{a.filename}</a>{' '}
++              <a href={`${BASE}/api/v1/attachments/${a.id}/file`} target="_blank" rel="noopener">{a.filename}</a>{' '}
+               <span class="muted small">{Math.ceil(a.size / 1024)} KB</span>
+             </span>
+             <Button variant="danger" onClick={() => confirm(`Remove ${a.filename}?`) && void api(`/attachments/${a.id}`, 'DELETE').then(reload)}>
+diff --git a/web/src/pages/Designer.tsx b/web/src/pages/Designer.tsx
+index 8ca576e..be6d608 100644
+--- a/web/src/pages/Designer.tsx
++++ b/web/src/pages/Designer.tsx
+@@ -11,6 +11,7 @@ import { useOrg } from '../org';
+ import { Link, navigate, onLeave } from '../router';
+ import { Button, Notice, describe, useLoad } from '../ui';
+ import type { BlockData, BlockStyle, ItemColumn, LayoutDefinition, LayoutSummary, PageSettings } from './Designs';
++import { BASE } from '../studio';
+ 
+ const SAVE_DELAY_MS = 900;
+ const PAGE_MM: Record<string, [number, number]> = { A4: [210, 297], Letter: [215.9, 279.4] };
+@@ -454,7 +455,7 @@ function BlockSample({ block, page, scale }: { block: BlockData; page: PageSetti
+       );
+     case 'image':
+       return block.attachment_id ? (
+-        <img src={`/api/v1/attachments/${block.attachment_id}/file?inline=true`} alt="" class="design-block__image" style={{ height: `${block.h * scale}px` }} />
++        <img src={`${BASE}/api/v1/attachments/${block.attachment_id}/file?inline=true`} alt="" class="design-block__image" style={{ height: `${block.h * scale}px` }} />
+       ) : (
+         <div class="design-block__placeholder" style={{ height: `${block.h * scale}px` }}>Image: choose a file →</div>
+       );
+diff --git a/web/src/pages/DocumentDetail.tsx b/web/src/pages/DocumentDetail.tsx
+index 8da280d..dbd2bf1 100644
+--- a/web/src/pages/DocumentDetail.tsx
++++ b/web/src/pages/DocumentDetail.tsx
+@@ -10,6 +10,7 @@ import { Attachments } from './Attachments';
+ import { ReminderPanel } from '../chasing';
+ import { RepeatPanel } from '../repeating';
+ import { History } from '../audit';
++import { BASE } from '../studio';
+ 
+ export function DocumentDetail({ kind, id }: { kind: KindInfo; id: string }) {
+   const money = useMoney();
+@@ -58,7 +59,7 @@ export function DocumentDetail({ kind, id }: { kind: KindInfo; id: string }) {
+                 </Button>
+               )}
+               {draft && <Link href={`/${kind.path}/${id}/edit`} class="btn">Edit</Link>}
+-              {doc.status !== 'void' && kind.side === 'sale' && (approved || kind.kind === 'quote') && <a class="btn" href={`/api/v1/${kind.path}/${id}/pdf`} target="_blank" rel="noopener">PDF</a>}
++              {doc.status !== 'void' && kind.side === 'sale' && (approved || kind.kind === 'quote') && <a class="btn" href={`${BASE}/api/v1/${kind.path}/${id}/pdf`} target="_blank" rel="noopener">PDF</a>}
+               {doc.status !== 'void' && (approved || kind.kind === 'quote') && kind.side === 'sale' && (
+                 <Button busy={busy} onClick={() => act(() => api(`/${kind.path}/${id}/send`, 'POST', {}), `Emailed to ${doc.contact.email || 'the customer'}.`)}>
+                   Email
+diff --git a/web/src/pages/Settings.tsx b/web/src/pages/Settings.tsx
+index b7c3ca7..dcc6020 100644
+--- a/web/src/pages/Settings.tsx
++++ b/web/src/pages/Settings.tsx
+@@ -8,6 +8,7 @@ import { formatDay, useLabels, useOrg } from '../org';
+ import { Link } from '../router';
+ import { useSession } from '../session';
+ import { Button, Checkbox, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
++import { BASE } from '../studio';
+ 
+ const PERIOD_WORDS: Record<string, string> = {
+   monthly: 'Monthly',
+@@ -220,7 +221,7 @@ function BackupsCard({ owner }: { owner: boolean }) {
+       </p>
+       {owner && (
+         <div class="actions">
+-          <a class="btn" href="/api/v1/backups/download" download>Download a backup now</a>
++          <a class="btn" href={`${BASE}/api/v1/backups/download`} download>Download a backup now</a>
+         </div>
+       )}
+     </section>
+diff --git a/web/src/pages/Users.tsx b/web/src/pages/Users.tsx
+index 8e32e19..bc8a679 100644
+--- a/web/src/pages/Users.tsx
++++ b/web/src/pages/Users.tsx
+@@ -6,6 +6,7 @@ import { api, type AuthStatus, type Role, type User } from '../api';
+ import { Link } from '../router';
+ import { useSession } from '../session';
+ import { Button, Checkbox, CopyText, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
++import { HUB } from '../studio';
+ 
+ const ROLE_WORDS: Record<Role, string> = {
+   owner: 'Owner — everything, including logins and the lock date',
+@@ -15,7 +16,8 @@ const ROLE_WORDS: Record<Role, string> = {
+ 
+ export function Users() {
+   const { session } = useSession();
+-  const owner = session.user.role === 'owner';
++  // Behind StudioHub, people and their roles are changed there; this page only lists them.
++  const owner = !HUB && session.user.role === 'owner';
+   const [result, reload] = useLoad(() => api<{ data: User[] }>('/users').then((r) => r.data));
+   const [created, setCreated] = useState<{ email: string; password: string | null; invited?: boolean } | null>(null);
+   const [error, setError] = useState<string | null>(null);
+@@ -28,6 +30,12 @@ export function Users() {
+   return (
+     <>
+       <p class="crumbs"><Link href="/settings">Settings</Link></p>
++      {HUB && (
++        <Notice tone="info">
++          People, and what they can do in LedgerStudio, are managed in StudioHub. Their role there applies to every set
++          of books in this account.
++        </Notice>
++      )}
+       <PageHeader title="Logins" intro="Everyone who can use these books." />
+       {error && <Notice tone="error">{error}</Notice>}
+       {created && (
+diff --git a/web/src/pages/Welcome.tsx b/web/src/pages/Welcome.tsx
+index dcac5e7..87591d8 100644
+--- a/web/src/pages/Welcome.tsx
++++ b/web/src/pages/Welcome.tsx
+@@ -10,6 +10,7 @@ import { Brand } from '../nav';
+ import { useSession } from '../session';
+ import { formatMoney } from '../org';
+ import { Button, Checkbox, describe, Field, Notice, Select, useSubmit } from '../ui';
++import { HUB } from '../studio';
+ 
+ const BASIS_WORDS: Record<string, string> = {
+   cash: 'Cash: report tax when money is received or paid',
+@@ -210,10 +211,12 @@ export function Welcome({ onDone, initialName = '' }: { onDone: () => Promise<vo
+         <Button type="submit" variant="primary" busy={busy} disabled={!packs || (!!pack?.regions.length && !region)}>
+           Set up my books
+         </Button>
+-        <p class="small muted">
+-          Not now? <button type="button" class="link-button" onClick={() => void signOut()}>Log out</button> and
+-          these questions will be here next time.
+-        </p>
++        {!HUB && (
++          <p class="small muted">
++            Not now? <button type="button" class="link-button" onClick={() => void signOut()}>Log out</button> and
++            these questions will be here next time.
++          </p>
++        )}
+       </form>
+     </main>
+   );
+diff --git a/web/src/pages/YearEnd.tsx b/web/src/pages/YearEnd.tsx
+index 7153953..39d5c64 100644
+--- a/web/src/pages/YearEnd.tsx
++++ b/web/src/pages/YearEnd.tsx
+@@ -5,6 +5,7 @@ import { api, type YearEndStatus } from '../api';
+ import { formatDay, useLabels, useMoney, useOrg } from '../org';
+ import { useSession } from '../session';
+ import { Button, Field, Loading, Notice, Select, useLoad, useSubmit } from '../ui';
++import { BASE } from '../studio';
+ 
+ export function YearEnd() {
+   const [chosen, setChosen] = useState<string | null>(null);
+@@ -152,14 +153,14 @@ export function ExportCard({ range }: { range: { from: string; to: string } }) {
+   const [to, setTo] = useState(last.to);
+   const q = `?from=${from}&to=${to}`;
+   const files: Array<[string, string, string]> = [
+-    [`/api/v1/export/profit-loss.csv${q}`, words.profitAndLoss, 'for the period'],
+-    [`/api/v1/export/balance-sheet.csv?as_at=${to}`, 'Balance sheet', 'at the end of the period'],
+-    [`/api/v1/export/trial-balance.csv?as_at=${to}`, 'Trial balance', 'at the end of the period'],
+-    [`/api/v1/export/general-ledger.csv${q}`, 'General ledger', 'each account with a running balance'],
+-    [`/api/v1/export/journal.csv${q}`, 'Journal', 'every entry, line by line'],
+-    [`/api/v1/export/tax.csv${q}`, `${words.tax} summary`, "the return's boxes and each tax"],
+-    [`/api/v1/export/tax-detail.csv${q}`, `${words.tax} detail`, 'every taxed line'],
+-    ['/api/v1/export/contacts.csv', 'Contacts', 'customers and suppliers'],
++    [`${BASE}/api/v1/export/profit-loss.csv${q}`, words.profitAndLoss, 'for the period'],
++    [`${BASE}/api/v1/export/balance-sheet.csv?as_at=${to}`, 'Balance sheet', 'at the end of the period'],
++    [`${BASE}/api/v1/export/trial-balance.csv?as_at=${to}`, 'Trial balance', 'at the end of the period'],
++    [`${BASE}/api/v1/export/general-ledger.csv${q}`, 'General ledger', 'each account with a running balance'],
++    [`${BASE}/api/v1/export/journal.csv${q}`, 'Journal', 'every entry, line by line'],
++    [`${BASE}/api/v1/export/tax.csv${q}`, `${words.tax} summary`, "the return's boxes and each tax"],
++    [`${BASE}/api/v1/export/tax-detail.csv${q}`, `${words.tax} detail`, 'every taxed line'],
++    [`${BASE}/api/v1/export/contacts.csv`, 'Contacts', 'customers and suppliers'],
+   ];
+   return (
+     <>
+@@ -174,7 +175,7 @@ export function ExportCard({ range }: { range: { from: string; to: string } }) {
+           <Field label="To" type={'date' as 'text'} value={to} onValue={setTo} />
+         </div>
+         <div class="actions">
+-          <a class="btn btn--primary" href={`/api/v1/export/accountant.zip${q}`} download>
++          <a class="btn btn--primary" href={`${BASE}/api/v1/export/accountant.zip${q}`} download>
+             Download everything (zip)
+           </a>
+         </div>
+diff --git a/web/src/router.tsx b/web/src/router.tsx
+index 224d2a2..03d11f9 100644
+--- a/web/src/router.tsx
++++ b/web/src/router.tsx
+@@ -5,6 +5,7 @@
+ 
+ import type { ComponentChildren } from 'preact';
+ import { useEffect, useState } from 'preact/hooks';
++import { appPath, BASE } from './studio';
+ 
+ const listeners = new Set<() => void>();
+ const notify = () => listeners.forEach((listener) => listener());
+@@ -26,9 +27,9 @@ export function onLeave(guard: LeaveGuard): () => void {
+ 
+ /** Go to `to` within the app, once any `onLeave` guard has finished. */
+ export function navigate(to: string, { replace = false } = {}): void {
+-  if (to === location.pathname + location.search) return;
++  if (to === appPath(location.pathname) + location.search) return;
+   const go = () => {
+-    history[replace ? 'replaceState' : 'pushState'](null, '', to);
++    history[replace ? 'replaceState' : 'pushState'](null, '', BASE + to);
+     notify();
+   };
+   const guard = leaveGuard;
+@@ -41,9 +42,9 @@ export function navigate(to: string, { replace = false } = {}): void {
+ }
+ 
+ export function usePath(): string {
+-  const [path, setPath] = useState(location.pathname);
++  const [path, setPath] = useState(appPath(location.pathname));
+   useEffect(() => {
+-    const update = () => setPath(location.pathname);
++    const update = () => setPath(appPath(location.pathname));
+     listeners.add(update);
+     return () => {
+       listeners.delete(update);
+@@ -81,7 +82,7 @@ export function Link({ href, children, ...rest }: LinkProps) {
+     navigate(href);
+   };
+   return (
+-    <a href={href} onClick={onClick} {...rest}>
++    <a href={BASE + href} onClick={onClick} {...rest}>
+       {children}
+     </a>
+   );
+diff --git a/web/src/studio.ts b/web/src/studio.ts
+new file mode 100644
+index 0000000..f7ca11d
+--- /dev/null
++++ b/web/src/studio.ts
+@@ -0,0 +1,24 @@
++/**
++ * Behind StudioHub the server serves LedgerStudio under a base path (e.g. /ledger) and says so
++ * in `window.__STUDIO__`. On its own, LedgerStudio is at the root and this is empty.
++ */
++
++interface StudioInfo {
++  base: string;
++  hub: boolean;
++}
++
++const info = (window as unknown as { __STUDIO__?: StudioInfo }).__STUDIO__;
++
++/** Where the app lives: "" on its own, "/ledger" behind StudioHub. */
++export const BASE: string = info?.base ?? '';
++
++/** True behind StudioHub: it signs people in and manages who can use the app. */
++export const HUB: boolean = info?.hub ?? false;
++
++/** The in-app path ("/invoices") of a real address ("/ledger/invoices"). */
++export function appPath(pathname: string): string {
++  if (!BASE) return pathname;
++  if (pathname === BASE) return '/';
++  return pathname.startsWith(`${BASE}/`) ? pathname.slice(BASE.length) : pathname;
++}
+-- 
+2.43.0
+
