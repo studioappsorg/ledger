@@ -98,7 +98,7 @@ git push origin v0.7.0
 ```
 
 The release workflow runs all the checks (`ci.yml`, including a shellcheck and dry run of the
-installer), builds the image for amd64 and arm64, pushes it to `ghcr.io/gmelh/ledgerstudio`
+installer), builds the image for amd64 and arm64, pushes it to `ghcr.io/studioappsorg/ledgerstudio`
 (tags `0.7.0`, `0.7`, `latest`, and from 1.0 on also the major version), then creates a
 GitHub release with `install.sh` and its SHA-256 checksum attached, which is what the
 `releases/latest/download/install.sh` address serves. A tag with a suffix, like
@@ -107,7 +107,7 @@ package public: GitHub → Packages → ledgerstudio → Package settings → Ch
 
 The installer's public address is `https://getstudioapps.com/ledger`. It's a redirect, so
 nothing has to be hosted there: point it at
-`https://github.com/gmelh/ledgerstudio/releases/latest/download/install.sh` (a 302, so it
+`https://github.com/studioappsorg/ledger_studio/releases/latest/download/install.sh` (a 302, so it
 always follows the latest release). `curl -L` follows redirects, which is why the command
 uses `-fsSL`. `getapps.studio/ledger` can redirect to the same place.
 

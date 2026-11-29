@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# LedgerStudio installer: https://github.com/gmelh/ledgerstudio
+# LedgerStudio installer: https://github.com/studioappsorg/ledger_studio
 #
 #   curl -fsSL https://getstudioapps.com/ledger | sudo bash
 #
@@ -41,7 +41,7 @@ trap 'printf "\nError: the installer stopped unexpectedly (line %s). Please repo
 
 # Until 1.0 the newest release; from 1.0, the major version (`:1`), so a future 2.0
 # with breaking changes never arrives through `ledgerstudio update` by surprise.
-DEFAULT_IMAGE="ghcr.io/gmelh/ledgerstudio:latest"
+DEFAULT_IMAGE="ghcr.io/studioappsorg/ledgerstudio:latest"
 DEFAULT_DIR="/opt/studioapps/ledgerstudio"
 OLD_DIR="/opt/ledgerstudio"  # installs from before 0.9.16 stay here
 APP_UID=10001  # the container's ledgerstudio user

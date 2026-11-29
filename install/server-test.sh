@@ -5,7 +5,7 @@
 #
 # It takes over ports 80 and 443, the studioapps network, the ledgerstudio compose project and
 # /usr/local/bin/{ledgerstudio,studioapps}, so run it only on a throwaway VM, never on a server
-# in use. IMAGE is a LedgerStudio image to install (for example ghcr.io/gmelh/ledgerstudio:0.9.16,
+# in use. IMAGE is a LedgerStudio image to install (for example ghcr.io/studioappsorg/ledgerstudio:0.9.16,
 # or one built from this repo with: docker build -f server/Dockerfile -t ledgerstudio-test .).
 # The caddy:2 and caddy:2.10 images must be available.
 #
