@@ -10,6 +10,7 @@ import { Brand } from '../nav';
 import { useSession } from '../session';
 import { formatMoney } from '../org';
 import { Button, Checkbox, describe, Field, Notice, Select, useSubmit } from '../ui';
+import { HUB } from '../studio';
 
 const BASIS_WORDS: Record<string, string> = {
   cash: 'Cash: report tax when money is received or paid',
@@ -210,10 +211,12 @@ export function Welcome({ onDone, initialName = '' }: { onDone: () => Promise<vo
         <Button type="submit" variant="primary" busy={busy} disabled={!packs || (!!pack?.regions.length && !region)}>
           Set up my books
         </Button>
-        <p class="small muted">
-          Not now? <button type="button" class="link-button" onClick={() => void signOut()}>Log out</button> and
-          these questions will be here next time.
-        </p>
+        {!HUB && (
+          <p class="small muted">
+            Not now? <button type="button" class="link-button" onClick={() => void signOut()}>Log out</button> and
+            these questions will be here next time.
+          </p>
+        )}
       </form>
     </main>
   );

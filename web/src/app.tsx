@@ -12,6 +12,7 @@ import { Shell } from './pages/Shell';
 import { navigate, usePath } from './router';
 import { SessionContext } from './session';
 import { describe, Notice } from './ui';
+import { HUB } from './studio';
 
 type State =
   | { kind: 'loading' }
@@ -38,7 +39,8 @@ export function App() {
     onSessionEnded(signedOut);
     api<AuthStatus>('/auth/status')
       .then((status) => {
-        if (status.setup_required) setState({ kind: 'setup' });
+        if (status.hub && !status.user) setState({ kind: 'error', message: 'Open LedgerStudio from StudioHub.' });
+        else if (status.setup_required) setState({ kind: 'setup' });
         else if (status.user) signedIn(status.user);
         else setState({ kind: 'login', status });
       })
@@ -63,6 +65,11 @@ export function App() {
     }
     case 'app': {
       const signOut = async () => {
+        // Behind StudioHub, signing out is the hub's: back to its dashboard.
+        if (HUB) {
+          location.href = '/';
+          return;
+        }
         await api('/auth/logout', 'POST').catch(() => undefined);
         signedOut();
       };

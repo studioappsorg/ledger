@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .config import Settings
+from .config import HUB_ACCOUNT, Settings
 from .db import MAIN_MIGRATIONS, connect, migrate_book, migrate_database, now, transaction
 from .errors import ProblemError, not_found
 from .ids import new_id
@@ -30,6 +30,14 @@ def entity_ids(main: sqlite3.Connection) -> list[str]:
 
 
 def role_of(main: sqlite3.Connection, user_id: str, entity_id: str) -> str | None:
+    scoped = HUB_ACCOUNT.get()
+    if scoped is not None:  # behind StudioHub: only books in the account in hand
+        row = main.execute(
+            "SELECT m.role FROM memberships m JOIN entities e ON e.id = m.entity_id"
+            " WHERE m.user_id = ? AND m.entity_id = ? AND e.account_id = ?",
+            (user_id, entity_id, scoped),
+        ).fetchone()
+        return row["role"] if row else None
     row = main.execute(
         "SELECT role FROM memberships WHERE user_id = ? AND entity_id = ?", (user_id, entity_id)
     ).fetchone()
@@ -38,6 +46,15 @@ def role_of(main: sqlite3.Connection, user_id: str, entity_id: str) -> str | Non
 
 def can_create(main: sqlite3.Connection, user_id: str) -> bool:
     """Owners of an account can start books in it."""
+    scoped = HUB_ACCOUNT.get()
+    if scoped is not None:
+        return (
+            main.execute(
+                "SELECT 1 FROM account_members WHERE user_id = ? AND role = 'owner' AND account_id = ?",
+                (user_id, scoped),
+            ).fetchone()
+            is not None
+        )
     row = main.execute(
         "SELECT 1 FROM account_members WHERE user_id = ? AND role = 'owner' LIMIT 1", (user_id,)
     ).fetchone()
@@ -101,10 +118,11 @@ def _account(main: sqlite3.Connection, account_id: str | None) -> dict[str, Any]
 
 
 def for_user(settings: Settings, main: sqlite3.Connection, user_id: str) -> list[dict[str, Any]]:
+    scoped = HUB_ACCOUNT.get()
     rows = main.execute(
         "SELECT e.*, m.role FROM entities e JOIN memberships m ON m.entity_id = e.id"
-        " WHERE m.user_id = ? ORDER BY e.created_at, e.id",
-        (user_id,),
+        " WHERE m.user_id = ? AND (? IS NULL OR e.account_id = ?) ORDER BY e.created_at, e.id",
+        (user_id, scoped, scoped),
     ).fetchall()
     found = [describe(settings, main, row, row["role"]) for row in rows]
     return sorted(found, key=lambda e: e["name"].lower())

@@ -1,6 +1,6 @@
 [project]
 name = "ledgerstudio"
-version = "0.9.16"
+version = "0.9.17"
 description = "Free, self-hosted bookkeeping for people starting out"
 readme = "README.md"
 license = "MIT"
@@ -12,6 +12,7 @@ dependencies = [
   "email-validator>=2.1",
   "python-multipart>=0.0.9",
   "fpdf2>=2.7",
+  "cryptography>=43",  # checking StudioHub's signed calls
   "httpx>=0.27",  # the sample company is built through the app's own API
 ]
 

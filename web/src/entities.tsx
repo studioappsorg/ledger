@@ -9,6 +9,7 @@ import { Brand } from './nav';
 import { Link, navigate } from './router';
 import { useSession } from './session';
 import { Button, describe, Field, Notice, useSubmit } from './ui';
+import { HUB } from './studio';
 
 const COUNTRIES: Record<string, string> = { AU: 'Australia', NZ: 'New Zealand', US: 'United States' };
 
@@ -296,9 +297,11 @@ export function NoBooks() {
         {!session.can_create_entities && session.entities.length === 0 && (
           <p class="muted small">Ask the owner of the books you work on to give you access.</p>
         )}
-        <p>
-          <button type="button" class="link-button" onClick={() => void signOut()}>Log out</button>
-        </p>
+        {!HUB && (
+          <p>
+            <button type="button" class="link-button" onClick={() => void signOut()}>Log out</button>
+          </p>
+        )}
       </div>
     </main>
   );

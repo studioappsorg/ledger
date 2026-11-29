@@ -11,6 +11,7 @@ import { useOrg } from '../org';
 import { Link, navigate, onLeave } from '../router';
 import { Button, Notice, describe, useLoad } from '../ui';
 import type { BlockData, BlockStyle, ItemColumn, LayoutDefinition, LayoutSummary, PageSettings } from './Designs';
+import { BASE } from '../studio';
 
 const SAVE_DELAY_MS = 900;
 const PAGE_MM: Record<string, [number, number]> = { A4: [210, 297], Letter: [215.9, 279.4] };
@@ -454,7 +455,7 @@ function BlockSample({ block, page, scale }: { block: BlockData; page: PageSetti
       );
     case 'image':
       return block.attachment_id ? (
-        <img src={`/api/v1/attachments/${block.attachment_id}/file?inline=true`} alt="" class="design-block__image" style={{ height: `${block.h * scale}px` }} />
+        <img src={`${BASE}/api/v1/attachments/${block.attachment_id}/file?inline=true`} alt="" class="design-block__image" style={{ height: `${block.h * scale}px` }} />
       ) : (
         <div class="design-block__placeholder" style={{ height: `${block.h * scale}px` }}>Image: choose a file →</div>
       );

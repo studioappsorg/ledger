@@ -10,6 +10,7 @@ import { Link, usePath } from './router';
 import { useLabels } from './org';
 import { useSession } from './session';
 import { useTheme } from './theme';
+import { HUB } from './studio';
 
 /** The logo. As a link it goes to the home screen. */
 export function Brand({ link = false }: { link?: boolean }) {
@@ -92,13 +93,16 @@ export function AppBar() {
         >
           Help
         </Link>
-        <Link
-          href="/account"
-          class={`app-bar__link${path === '/account' ? ' is-active' : ''}`}
-          aria-current={path === '/account' ? 'page' : undefined}
-        >
-          {session.user.name || session.user.email}
-        </Link>
+        {/* Behind StudioHub, its bar has who's signed in, their account and Sign out. */}
+        {!HUB && (
+          <Link
+            href="/account"
+            class={`app-bar__link${path === '/account' ? ' is-active' : ''}`}
+            aria-current={path === '/account' ? 'page' : undefined}
+          >
+            {session.user.name || session.user.email}
+          </Link>
+        )}
         <button
           type="button"
           class="app-bar__link app-bar__button"
@@ -108,9 +112,11 @@ export function AppBar() {
         >
           {theme === 'dark' ? '☀' : '☾'}
         </button>
-        <button type="button" class="app-bar__link app-bar__button" onClick={() => void signOut()}>
-          Log out
-        </button>
+        {!HUB && (
+          <button type="button" class="app-bar__link app-bar__button" onClick={() => void signOut()}>
+            Log out
+          </button>
+        )}
       </div>
     </header>
   );

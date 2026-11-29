@@ -8,6 +8,7 @@ import { formatDay, useLabels, useOrg } from '../org';
 import { Link } from '../router';
 import { useSession } from '../session';
 import { Button, Checkbox, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
+import { BASE } from '../studio';
 
 const PERIOD_WORDS: Record<string, string> = {
   monthly: 'Monthly',
@@ -220,7 +221,7 @@ function BackupsCard({ owner }: { owner: boolean }) {
       </p>
       {owner && (
         <div class="actions">
-          <a class="btn" href="/api/v1/backups/download" download>Download a backup now</a>
+          <a class="btn" href={`${BASE}/api/v1/backups/download`} download>Download a backup now</a>
         </div>
       )}
     </section>

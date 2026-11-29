@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api } from './api';
 import { describe, formatDate, usePaged } from './ui';
+import { BASE } from './studio';
 
 export interface AuditEntry {
   id: string;
@@ -310,7 +311,7 @@ export function AuditTrailReport({ from: start, to: end }: { from: string; to: s
             {people?.areas.map((a) => <option key={a} value={a}>{a[0].toUpperCase() + a.slice(1)}</option>)}
           </select>
         </label>
-        <a class="btn" href={`/api/v1/export/audit-trail.csv?from=${from}&to=${to}`} download>Download CSV</a>
+        <a class="btn" href={`${BASE}/api/v1/export/audit-trail.csv?from=${from}&to=${to}`} download>Download CSV</a>
       </div>
       <p class="muted small">
         Every change is kept: who made it, when, from where, and the record before and after. Entries can't be

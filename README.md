@@ -9,7 +9,7 @@ Everything a small business or club needs, and nothing it doesn't: quotes and in
 bills and expenses, bank reconciliation, a GST or sales tax worksheet, and clean books to
 hand to the accountant. Plain words on top, a proper double-entry ledger underneath.
 
-**Status: 0.9.16.** Everything in the plan's version 1 is in; what's left
+**Status: 0.9.17.** Everything in the plan's version 1 is in; what's left
 before 1.0 is an accountant's review of the test years and fixes from the first real users.
 See the [product plan](docs/LedgerStudio-Product-Plan.md) and its iteration plan.
 
@@ -25,6 +25,45 @@ curl -fsSL https://getstudioapps.com/ledger | sudo bash
 It installs Docker if needed, runs LedgerStudio behind the server's shared Caddy for HTTPS
 (so other Studio apps can share the server), and adds a `ledgerstudio` command for updates,
 backups and restores. Details: [install/](install/README.md).
+
+## Behind StudioHub
+
+LedgerStudio can also run as one of the Studio Apps behind
+[StudioHub](https://getstudioapps.com), which installs it from Account > Apps. StudioHub then
+signs people in, and its accounts and roles (Owner, Bookkeeper and Accountant) are
+LedgerStudio's. Set `STUDIO_HUB=on` and LedgerStudio:
+
+- serves everything under `STUDIO_BASE_PATH` (e.g. `/ledger`), with StudioHub's bar on top;
+- takes the account and person from the gateway's `X-Studio-*` headers, and believes them, and
+  `X-Forwarded-For`, only from `STUDIO_GATEWAY_IPS`. Its own login, two-factor login, password
+  changes, sign-up, invitations and the install's administration are off; people are added,
+  removed and given roles in StudioHub;
+- applies a person's StudioHub role to every set of books in the account: an Owner owns the
+  account and all its books (and can start more), a Bookkeeper keeps them, an Accountant can
+  read them. Books started later are theirs too, with the same role;
+- shows each request only the account the gateway names: its books, its people, its API keys;
+- keeps each account's books in StudioHub's account folder,
+  `LEDGERSTUDIO_DATA_DIR/<account>/ledger/books/<entity>/`, and its main database (people,
+  accounts, the list of books, API keys) in `LEDGERSTUDIO_DATA_DIR/_apps/ledger/`. A StudioHub
+  account is a LedgerStudio account with the same id;
+- answers StudioHub at `/_studio/…` (manifest, health, provisioning, people, sync, and moving
+  LedgerStudio logins over), checking the hub's signed token against `STUDIO_HUB_URL`'s keys,
+  and uses `STUDIO_APP_CREDENTIAL` to fetch the user list and report its version.
+
+| Variable | Meaning |
+| --- | --- |
+| `STUDIO_HUB` | `on` behind StudioHub; otherwise LedgerStudio runs on its own, exactly as before |
+| `STUDIO_BASE_PATH` | Where the hub serves it, e.g. `/ledger` |
+| `STUDIO_GATEWAY_IPS` | The gateway's addresses, comma-separated (the shared Caddy: `172.31.250.2`) |
+| `STUDIO_HUB_URL` | The hub's internal address, e.g. `http://studiohub-app:8090` |
+| `STUDIO_APP_CREDENTIAL` | This install's credential for the hub's API |
+
+StudioHub sets all of these when it installs LedgerStudio. API keys still work, each on its own
+set of books, through `/ledger/api/v1/`.
+
+StudioHub's backups and exports hold each account's folder, so they have the books themselves.
+They don't yet hold `_apps/ledger/`, which lists the books and holds API keys: back that folder up
+too until they do.
 
 ## What's in it
 

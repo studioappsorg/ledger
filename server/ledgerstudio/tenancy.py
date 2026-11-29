@@ -19,7 +19,7 @@ import shutil
 import sqlite3
 from typing import Any
 
-from .config import Settings
+from .config import HUB_ACCOUNT, Settings
 from .db import now, transaction
 from .errors import ProblemError, not_found
 from .ids import new_id
@@ -64,6 +64,9 @@ def of_entity(main: sqlite3.Connection, entity_id: str) -> str | None:
 def role_in(main: sqlite3.Connection, user_id: str, account_id: str | None) -> str | None:
     if not account_id:
         return None
+    scoped = HUB_ACCOUNT.get()
+    if scoped is not None and account_id != scoped:
+        return None
     row = main.execute(
         "SELECT role FROM account_members WHERE user_id = ? AND account_id = ?", (user_id, account_id)
     ).fetchone()
@@ -75,8 +78,9 @@ def owned(main: sqlite3.Connection, user_id: str) -> list[str]:
         r[0]
         for r in main.execute(
             "SELECT m.account_id FROM account_members m JOIN accounts a ON a.id = m.account_id"
-            " WHERE m.user_id = ? AND m.role = 'owner' ORDER BY a.created_at, a.id",
-            (user_id,),
+            " WHERE m.user_id = ? AND m.role = 'owner' AND (? IS NULL OR a.id = ?)"
+            " ORDER BY a.created_at, a.id",
+            (user_id, HUB_ACCOUNT.get(), HUB_ACCOUNT.get()),
         )
     ]
 
@@ -86,8 +90,9 @@ def for_user(main: sqlite3.Connection, user_id: str) -> list[dict[str, Any]]:
         {"id": r["id"], "name": r["name"], "role": r["role"], "status": r["status"]}
         for r in main.execute(
             "SELECT a.id, a.name, a.status, m.role FROM account_members m"
-            " JOIN accounts a ON a.id = m.account_id WHERE m.user_id = ? ORDER BY a.created_at, a.id",
-            (user_id,),
+            " JOIN accounts a ON a.id = m.account_id WHERE m.user_id = ? AND (? IS NULL OR a.id = ?)"
+            " ORDER BY a.created_at, a.id",
+            (user_id, HUB_ACCOUNT.get(), HUB_ACCOUNT.get()),
         )
     ]
 

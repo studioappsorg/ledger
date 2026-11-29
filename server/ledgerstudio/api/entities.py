@@ -90,7 +90,8 @@ def create_sample(
     in books of its own (yours, as owner). Opens them. Delete them like any other books when
     you're done."""
     tenancy.for_new_books(main, person.id, person.entity_id)  # 403 unless they own an account
-    entity_id = sample.make(request.app, _settings(request), main, person.id, body.country)
+    app = getattr(request.app.state, "plain", request.app)  # behind StudioHub (see app.py)
+    entity_id = sample.make(app, _settings(request), main, person.id, body.country)
     audit.record_main(
         main,
         person,

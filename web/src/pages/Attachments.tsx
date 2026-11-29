@@ -3,6 +3,7 @@
 import { useState } from 'preact/hooks';
 import { api, uploadForm, type Attachment } from '../api';
 import { Button, describe, Notice, useLoad } from '../ui';
+import { BASE } from '../studio';
 
 export function Attachments({ objectType, objectId, title = 'Receipts', empty = 'No receipt attached yet.' }: {
   objectType: string;
@@ -40,7 +41,7 @@ export function Attachments({ objectType, objectId, title = 'Receipts', empty = 
         {items.map((a) => (
           <li key={a.id}>
             <span>
-              <a href={`/api/v1/attachments/${a.id}/file`} target="_blank" rel="noopener">{a.filename}</a>{' '}
+              <a href={`${BASE}/api/v1/attachments/${a.id}/file`} target="_blank" rel="noopener">{a.filename}</a>{' '}
               <span class="muted small">{Math.ceil(a.size / 1024)} KB</span>
             </span>
             <Button variant="danger" onClick={() => confirm(`Remove ${a.filename}?`) && void api(`/attachments/${a.id}`, 'DELETE').then(reload)}>

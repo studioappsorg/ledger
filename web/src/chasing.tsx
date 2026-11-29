@@ -7,6 +7,7 @@ import { formatDay, today, useMoney } from './org';
 import { Link } from './router';
 import { Button, Checkbox, describe, formatDate, Loading, Notice, PageHeader, useLoad } from './ui';
 import { SideTabs } from './repeating';
+import { BASE } from './studio';
 
 interface OverdueInvoice {
   id: string;
@@ -117,7 +118,7 @@ export function Overdue() {
                         <td class="num">{money(d.owing)}</td>
                         <td class="muted">{d.last_reminded ? formatDate(d.last_reminded) : 'Never'}</td>
                         <td class="cell-actions">
-                          <a class="link-button" href={`/api/v1/contacts/${d.contact.id}/statement.pdf`} target="_blank" rel="noopener">Statement</a>
+                          <a class="link-button" href={`${BASE}/api/v1/contacts/${d.contact.id}/statement.pdf`} target="_blank" rel="noopener">Statement</a>
                         </td>
                       </tr>
                     ))}
@@ -261,7 +262,7 @@ export function StatementCard({ contact }: { contact: Contact }) {
       {error && <Notice tone="error">{error}</Notice>}
       {message && <Notice tone="success">{message}</Notice>}
       <div class="actions">
-        <a class="btn" href={`/api/v1/contacts/${contact.id}/statement.pdf?${query}`} target="_blank" rel="noopener">PDF</a>
+        <a class="btn" href={`${BASE}/api/v1/contacts/${contact.id}/statement.pdf?${query}`} target="_blank" rel="noopener">PDF</a>
         <Button
           busy={busy}
           disabled={!contact.email}

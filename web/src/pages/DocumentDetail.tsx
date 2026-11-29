@@ -10,6 +10,7 @@ import { Attachments } from './Attachments';
 import { ReminderPanel } from '../chasing';
 import { RepeatPanel } from '../repeating';
 import { History } from '../audit';
+import { BASE } from '../studio';
 
 export function DocumentDetail({ kind, id }: { kind: KindInfo; id: string }) {
   const money = useMoney();
@@ -58,7 +59,7 @@ export function DocumentDetail({ kind, id }: { kind: KindInfo; id: string }) {
                 </Button>
               )}
               {draft && <Link href={`/${kind.path}/${id}/edit`} class="btn">Edit</Link>}
-              {doc.status !== 'void' && kind.side === 'sale' && (approved || kind.kind === 'quote') && <a class="btn" href={`/api/v1/${kind.path}/${id}/pdf`} target="_blank" rel="noopener">PDF</a>}
+              {doc.status !== 'void' && kind.side === 'sale' && (approved || kind.kind === 'quote') && <a class="btn" href={`${BASE}/api/v1/${kind.path}/${id}/pdf`} target="_blank" rel="noopener">PDF</a>}
               {doc.status !== 'void' && (approved || kind.kind === 'quote') && kind.side === 'sale' && (
                 <Button busy={busy} onClick={() => act(() => api(`/${kind.path}/${id}/send`, 'POST', {}), `Emailed to ${doc.contact.email || 'the customer'}.`)}>
                   Email

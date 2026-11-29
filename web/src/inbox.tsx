@@ -7,6 +7,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { api, uploadForm } from './api';
 import { Button, Notice, describe } from './ui';
+import { BASE } from './studio';
 
 export interface InboxFile {
   id: string;
@@ -129,7 +130,7 @@ export function DropZone({ onAdded, compact = false, children }: { onAdded?: (it
 }
 
 export function fileUrl(file: InboxFile): string {
-  return `/api/v1/attachments/${file.id}/file?inline=true`;
+  return `${BASE}/api/v1/attachments/${file.id}/file?inline=true`;
 }
 
 /** The files themselves: images shown, PDFs embedded. */

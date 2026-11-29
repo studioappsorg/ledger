@@ -92,14 +92,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if settings.hub:
+            from .hub import load_names
+
+            settings.data_dir.mkdir(parents=True, exist_ok=True)
+            if settings.database_path.exists():
+                load_names(settings)  # so each account's books can be found while migrating
         applied = migrate(settings)
         if applied:
             log.info("Applied migrations: %s", ", ".join(applied))
         task = asyncio.create_task(_hourly(settings)) if settings.scheduler else None
+        if settings.hub:
+            import threading
+
+            from .hub import load_names, report_started
+
+            load_names(settings)
+            threading.Thread(target=report_started, args=(settings,), daemon=True).start()
         yield
         if task:
             task.cancel()
 
+    if settings.hub:
+        return _behind_hub(settings, lifespan)
+    return _app(settings, lifespan)
+
+
+def _app(settings: Settings, lifespan: Any = None) -> FastAPI:
+    """The API and the web app."""
     app = FastAPI(
         title="LedgerStudio API",
         version=__version__,
@@ -164,3 +184,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(v1)
     app.include_router(web.router)  # last: it answers every other GET with the web app
     return app
+
+
+def _behind_hub(settings: Settings, lifespan: Any) -> FastAPI:
+    """Behind StudioHub: the hub's calls at /_studio/, and everything else at the base path,
+    each request for the account and person the gateway names (see hub.py)."""
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+    from .hub import GatewayOnly, HubKeys, HubScope, studio_router
+
+    outer = FastAPI(
+        title="LedgerStudio", version=__version__, lifespan=lifespan, openapi_url=None, docs_url=None
+    )
+    outer.state.settings = settings
+    errors.install(outer)
+    outer.include_router(studio_router(settings, HubKeys(settings.hub_url)))
+    inner = _app(settings)
+    # The sample company is built through the API, signed in as its owner, from inside the
+    # server: that goes to a copy of the app without the gateway's checks.
+    inner.state.plain = _app(settings)
+    inner.add_middleware(HubScope, settings=settings)
+    outer.mount(settings.base_path or "/", inner)
+    # Added last, run first: only the gateway gets past, and only its X-Forwarded-For counts.
+    outer.add_middleware(ProxyHeadersMiddleware, trusted_hosts=list(settings.gateway_ips))
+    outer.add_middleware(GatewayOnly, gateway_ips=settings.gateway_ips)
+    return outer

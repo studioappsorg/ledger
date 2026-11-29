@@ -5,6 +5,7 @@ import { api, type YearEndStatus } from '../api';
 import { formatDay, useLabels, useMoney, useOrg } from '../org';
 import { useSession } from '../session';
 import { Button, Field, Loading, Notice, Select, useLoad, useSubmit } from '../ui';
+import { BASE } from '../studio';
 
 export function YearEnd() {
   const [chosen, setChosen] = useState<string | null>(null);
@@ -152,14 +153,14 @@ export function ExportCard({ range }: { range: { from: string; to: string } }) {
   const [to, setTo] = useState(last.to);
   const q = `?from=${from}&to=${to}`;
   const files: Array<[string, string, string]> = [
-    [`/api/v1/export/profit-loss.csv${q}`, words.profitAndLoss, 'for the period'],
-    [`/api/v1/export/balance-sheet.csv?as_at=${to}`, 'Balance sheet', 'at the end of the period'],
-    [`/api/v1/export/trial-balance.csv?as_at=${to}`, 'Trial balance', 'at the end of the period'],
-    [`/api/v1/export/general-ledger.csv${q}`, 'General ledger', 'each account with a running balance'],
-    [`/api/v1/export/journal.csv${q}`, 'Journal', 'every entry, line by line'],
-    [`/api/v1/export/tax.csv${q}`, `${words.tax} summary`, "the return's boxes and each tax"],
-    [`/api/v1/export/tax-detail.csv${q}`, `${words.tax} detail`, 'every taxed line'],
-    ['/api/v1/export/contacts.csv', 'Contacts', 'customers and suppliers'],
+    [`${BASE}/api/v1/export/profit-loss.csv${q}`, words.profitAndLoss, 'for the period'],
+    [`${BASE}/api/v1/export/balance-sheet.csv?as_at=${to}`, 'Balance sheet', 'at the end of the period'],
+    [`${BASE}/api/v1/export/trial-balance.csv?as_at=${to}`, 'Trial balance', 'at the end of the period'],
+    [`${BASE}/api/v1/export/general-ledger.csv${q}`, 'General ledger', 'each account with a running balance'],
+    [`${BASE}/api/v1/export/journal.csv${q}`, 'Journal', 'every entry, line by line'],
+    [`${BASE}/api/v1/export/tax.csv${q}`, `${words.tax} summary`, "the return's boxes and each tax"],
+    [`${BASE}/api/v1/export/tax-detail.csv${q}`, `${words.tax} detail`, 'every taxed line'],
+    [`${BASE}/api/v1/export/contacts.csv`, 'Contacts', 'customers and suppliers'],
   ];
   return (
     <>
@@ -174,7 +175,7 @@ export function ExportCard({ range }: { range: { from: string; to: string } }) {
           <Field label="To" type={'date' as 'text'} value={to} onValue={setTo} />
         </div>
         <div class="actions">
-          <a class="btn btn--primary" href={`/api/v1/export/accountant.zip${q}`} download>
+          <a class="btn btn--primary" href={`${BASE}/api/v1/export/accountant.zip${q}`} download>
             Download everything (zip)
           </a>
         </div>

@@ -156,8 +156,18 @@ def me_for(request: Request, conn: MainDb, token: str) -> dict[str, Any]:
 def status(conn: MainDb, request: Request, ls_session: SessionCookie = None) -> dict[str, Any]:
     """Public. The web app calls this first to choose between the setup, login and main screens."""
     session = accounts.load_session(conn, ls_session) if ls_session else None
+    settings: Settings = request.app.state.settings
+    if settings.hub:
+        return {
+            "setup_required": False,
+            "hub": True,
+            "user": me_for(request, conn, ls_session) if session and ls_session else None,
+            "signup": "closed",
+            "can_reset_password": False,
+        }
     return {
         "setup_required": accounts.user_count(conn) == 0,
+        "hub": False,
         "user": me_for(request, conn, ls_session) if session and ls_session else None,
         "signup": signup.mode(conn),
         "can_reset_password": signup.email_ready(conn),

@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { api, type TwoFactor } from '../api';
 import { useSession } from '../session';
 import { Button, describe, Field, Loading, Notice, PageHeader, useLoad, useSubmit } from '../ui';
+import { HUB } from '../studio';
 
 export function Account() {
   const { session } = useSession();
@@ -16,6 +17,14 @@ export function Account() {
     setDone(true);
   });
 
+  if (HUB) {
+    return (
+      <>
+        <PageHeader title="Your account" intro={`Signed in as ${session.user.email}.`} />
+        <Notice tone="info">Your password and two-factor login are managed in StudioHub.</Notice>
+      </>
+    );
+  }
   return (
     <>
       <PageHeader title="Your account" intro={`Logged in as ${session.user.email}.`} />

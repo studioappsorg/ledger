@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 
 from .accounts import SESSION_COOKIE, load_session
 from .auth import ALL_SCOPES, ApiKey, Principal, authenticate, check_scope
-from .config import Book, Settings
+from .config import HUB_ACCOUNT, Book, Settings
 from .db import connect, now, transaction
 from .errors import ProblemError
 
@@ -76,7 +76,13 @@ def identify(
     """Who is asking: an API key if one is sent, else the logged-in person, else None.
     FastAPI runs this once per request however many dependencies use it."""
     if authorization:
-        return authenticate(main, authorization)
+        key = authenticate(main, authorization)
+        scoped = HUB_ACCOUNT.get()
+        if scoped is not None and key.entity_id is not None:
+            row = main.execute("SELECT account_id FROM entities WHERE id = ?", (key.entity_id,)).fetchone()
+            if row is None or row[0] != scoped:
+                raise ProblemError(401, "unauthorized", "Invalid API key", "That key is for another account.")
+        return key
     return session_principal(request, main, ls_session, x_csrf_token)
 
 

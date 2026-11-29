@@ -7,6 +7,8 @@ variables. Override with LEDGERSTUDIO_* variables where needed.
 from __future__ import annotations
 
 import os
+import re
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -14,6 +16,20 @@ _REPO_WEB = Path(__file__).resolve().parents[2] / "web" / "dist"
 
 # Where each entity's books were found, so the folders are only searched once.
 _PLACES: dict[tuple[Path, str], Path] = {}
+
+HUB_ACCOUNT_NAMES: dict[str, str] = {}
+"""Behind StudioHub: each account's username (its folder name), by account id. Filled from the
+main database as accounts are first used (hub.ensure_account, hub.known_name)."""
+
+ACCOUNT_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+"""StudioHub account usernames: lowercase letters, digits and hyphens, DNS-safe."""
+
+HUB_ACCOUNT: ContextVar[str | None] = ContextVar("ledgerstudio_hub_account", default=None)
+"""Behind StudioHub: the account the request in hand is for (the gateway names it). Lists of
+books, accounts and access only ever show that account (hub.HubScope sets it)."""
+
+HUB_SLUG = "ledger"
+"""LedgerStudio's name in StudioHub: its address (/ledger) and its folder in each account."""
 
 
 def _valid(kind: str, value: str) -> str:
@@ -50,6 +66,30 @@ class Settings:
     web_dir: Path = field(default=_REPO_WEB)
     """The built web app (`web/dist`), served at `/` once it exists."""
 
+    # ------------------------------------------------------------------ behind StudioHub
+
+    hub: bool = False
+    """Run behind StudioHub (STUDIO_HUB=on): StudioHub signs people in and says what role they
+    have; its accounts are LedgerStudio's accounts. See hub.py."""
+
+    hub_root: Path | None = None
+    """Behind StudioHub: the data folder it shares with every app. Each account's books go in
+    `<hub_root>/<account>/ledger/books/<entity>/`; data_dir is then `<hub_root>/_apps/ledger/`,
+    for the main database (people, accounts, the list of books, API keys) and backups."""
+
+    base_path: str = ""
+    """Where the hub serves the app, e.g. /ledger (STUDIO_BASE_PATH)."""
+
+    hub_url: str = ""
+    """The hub's internal address (STUDIO_HUB_URL), for its keys and the user list."""
+
+    app_credential: str = ""
+    """This install's credential for the hub's API (STUDIO_APP_CREDENTIAL)."""
+
+    gateway_ips: tuple[str, ...] = ()
+    """The gateway's addresses (STUDIO_GATEWAY_IPS): the only ones whose X-Studio-* headers,
+    and X-Forwarded-For, are believed."""
+
     @property
     def secure_cookies(self) -> bool:
         return self.base_url.startswith("https://")
@@ -69,6 +109,9 @@ class Settings:
         return self.data_dir / "accounts"
 
     def account_folder(self, account_id: str) -> Path:
+        if self.hub and self.hub_root is not None:
+            # The hub's account folder, by its username: <hub data>/<account>/ledger/.
+            return self.hub_root / HUB_ACCOUNT_NAMES[_valid("account", account_id)] / HUB_SLUG
         return self.accounts_dir / _valid("account", account_id)
 
     def book(self, entity_id: str, account_id: str | None = None) -> Book:
@@ -84,7 +127,11 @@ class Settings:
         known = _PLACES.get(key)
         if known is not None:
             return Book(entity_id, known)
-        if self.accounts_dir.is_dir():
+        if self.hub and self.hub_root is not None:
+            for found in self.hub_root.glob(f"*/{HUB_SLUG}/books/{entity_id}"):
+                _PLACES[key] = found
+                return Book(entity_id, found)
+        elif self.accounts_dir.is_dir():
             for found in self.accounts_dir.glob(f"*/books/{entity_id}"):
                 _PLACES[key] = found
                 return Book(entity_id, found)
@@ -108,8 +155,18 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> Settings:
+        data = Path(os.environ.get("LEDGERSTUDIO_DATA_DIR", "./data")).resolve()
+        hub = os.environ.get("STUDIO_HUB", "off").strip().lower() in ("on", "1", "true", "yes")
         return cls(
-            data_dir=Path(os.environ.get("LEDGERSTUDIO_DATA_DIR", "./data")).resolve(),
+            data_dir=data / "_apps" / HUB_SLUG if hub else data,
+            hub=hub,
+            hub_root=data if hub else None,
+            base_path=os.environ.get("STUDIO_BASE_PATH", "").strip().rstrip("/"),
+            hub_url=os.environ.get("STUDIO_HUB_URL", "").strip().rstrip("/"),
+            app_credential=os.environ.get("STUDIO_APP_CREDENTIAL", "").strip(),
+            gateway_ips=tuple(
+                ip.strip() for ip in os.environ.get("STUDIO_GATEWAY_IPS", "").split(",") if ip.strip()
+            ),
             base_url=os.environ.get("LEDGERSTUDIO_BASE_URL", "http://localhost:8080").rstrip("/"),
             web_dir=Path(os.environ.get("LEDGERSTUDIO_WEB_DIR", str(_REPO_WEB))).resolve(),
             backups=Path(os.environ["LEDGERSTUDIO_BACKUP_DIR"]).resolve()

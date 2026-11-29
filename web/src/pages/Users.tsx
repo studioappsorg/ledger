@@ -6,6 +6,7 @@ import { api, type AuthStatus, type Role, type User } from '../api';
 import { Link } from '../router';
 import { useSession } from '../session';
 import { Button, Checkbox, CopyText, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
+import { HUB } from '../studio';
 
 const ROLE_WORDS: Record<Role, string> = {
   owner: 'Owner — everything, including logins and the lock date',
@@ -15,7 +16,8 @@ const ROLE_WORDS: Record<Role, string> = {
 
 export function Users() {
   const { session } = useSession();
-  const owner = session.user.role === 'owner';
+  // Behind StudioHub, people and their roles are changed there; this page only lists them.
+  const owner = !HUB && session.user.role === 'owner';
   const [result, reload] = useLoad(() => api<{ data: User[] }>('/users').then((r) => r.data));
   const [created, setCreated] = useState<{ email: string; password: string | null; invited?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +30,12 @@ export function Users() {
   return (
     <>
       <p class="crumbs"><Link href="/settings">Settings</Link></p>
+      {HUB && (
+        <Notice tone="info">
+          People, and what they can do in LedgerStudio, are managed in StudioHub. Their role there applies to every set
+          of books in this account.
+        </Notice>
+      )}
       <PageHeader title="Logins" intro="Everyone who can use these books." />
       {error && <Notice tone="error">{error}</Notice>}
       {created && (
