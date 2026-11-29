@@ -1,0 +1,336 @@
+{
+  "format": "ledgerstudio-pack",
+  "version": 1,
+  "country": "XX",
+  "name": "Another country",
+  "currency": "USD",
+  "custom": true,
+  "year_end": {
+    "month": 12,
+    "day": 31
+  },
+  "tax": {
+    "name": "Tax",
+    "bases": [
+      "accrual",
+      "cash"
+    ],
+    "periods": [
+      "monthly",
+      "quarterly",
+      "six-monthly",
+      "annual"
+    ],
+    "default_period": "quarterly",
+    "return": "Tax return",
+    "registered_label": "We charge a sales tax, VAT or GST",
+    "user_rates": true,
+    "registered_hint": "Give its name and standard rate below; you can change the rate later in Settings.",
+    "lodge": "your tax authority",
+    "verify": "No country rules: the user names the tax and sets its rate.",
+    "box_labels": {
+      "sales": "Total sales, excluding tax",
+      "tax_on_sales": "{tax} on sales",
+      "purchases": "Total purchases, excluding tax",
+      "tax_on_purchases": "{tax} on purchases"
+    }
+  },
+  "components": [
+    {
+      "code": "TAX",
+      "name": "{tax}",
+      "base": "net",
+      "account": "2100",
+      "claimable": true,
+      "user_rates": true,
+      "rates": [
+        {
+          "from": "2000-01-01",
+          "rate": "0"
+        }
+      ]
+    }
+  ],
+  "tax_codes": [
+    {
+      "code": "STD",
+      "name": "{tax} {rate}%",
+      "description": "Standard rate",
+      "components": [
+        "TAX"
+      ],
+      "boxes": {
+        "sales": {
+          "sales": "net",
+          "tax_on_sales": "tax"
+        },
+        "purchases": {
+          "purchases": "net",
+          "tax_on_purchases": "tax"
+        }
+      }
+    },
+    {
+      "code": "ZERO",
+      "name": "Zero-rated",
+      "description": "Taxable at 0%, e.g. exports",
+      "components": [],
+      "boxes": {
+        "sales": {
+          "sales": "net"
+        },
+        "purchases": {
+          "purchases": "net"
+        }
+      }
+    },
+    {
+      "code": "EXEMPT",
+      "name": "Exempt",
+      "description": "Exempt from {tax}",
+      "components": [],
+      "boxes": {
+        "sales": {
+          "sales": "net"
+        },
+        "purchases": {
+          "purchases": "net"
+        }
+      }
+    },
+    {
+      "code": "NT",
+      "name": "No {tax}",
+      "description": "Outside {tax}: wages, loans, owner contributions, transfers",
+      "components": [],
+      "boxes": {
+        "sales": {},
+        "purchases": {}
+      }
+    }
+  ],
+  "accounts": [
+    {
+      "code": "1000",
+      "name": "Bank account",
+      "type": "asset",
+      "bank": true
+    },
+    {
+      "code": "1050",
+      "name": "Cash on hand",
+      "type": "asset",
+      "bank": true
+    },
+    {
+      "code": "1100",
+      "name": "Accounts receivable",
+      "type": "asset"
+    },
+    {
+      "code": "1200",
+      "name": "Stock on hand",
+      "type": "asset"
+    },
+    {
+      "code": "1500",
+      "name": "Equipment",
+      "type": "asset",
+      "tax_code": "STD"
+    },
+    {
+      "code": "2000",
+      "name": "Accounts payable",
+      "type": "liability"
+    },
+    {
+      "code": "2100",
+      "name": "{tax} payable",
+      "type": "liability"
+    },
+    {
+      "code": "2300",
+      "name": "Loans",
+      "type": "liability"
+    },
+    {
+      "code": "3000",
+      "name": "Owner's capital",
+      "type": "equity"
+    },
+    {
+      "code": "3100",
+      "name": "Owner's drawings",
+      "type": "equity"
+    },
+    {
+      "code": "3200",
+      "name": "Retained earnings",
+      "type": "equity"
+    },
+    {
+      "code": "4000",
+      "name": "Sales",
+      "type": "income",
+      "tax_code": "STD"
+    },
+    {
+      "code": "4100",
+      "name": "Services income",
+      "type": "income",
+      "tax_code": "STD"
+    },
+    {
+      "code": "4200",
+      "name": "Interest income",
+      "type": "income",
+      "tax_code": "EXEMPT"
+    },
+    {
+      "code": "4300",
+      "name": "Other income",
+      "type": "income",
+      "tax_code": "STD"
+    },
+    {
+      "code": "5000",
+      "name": "Cost of goods sold",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6000",
+      "name": "Advertising",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6050",
+      "name": "Bank fees",
+      "type": "expense",
+      "tax_code": "EXEMPT"
+    },
+    {
+      "code": "6100",
+      "name": "Computer and software",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6150",
+      "name": "Insurance",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6200",
+      "name": "Motor vehicle",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6250",
+      "name": "Office supplies",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6300",
+      "name": "Rent",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6350",
+      "name": "Repairs and maintenance",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6400",
+      "name": "Subscriptions",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6450",
+      "name": "Telephone and internet",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6500",
+      "name": "Travel",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6550",
+      "name": "Utilities",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6600",
+      "name": "Accounting and legal",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6650",
+      "name": "Contractors",
+      "type": "expense",
+      "tax_code": "STD"
+    }
+  ],
+  "club_accounts": [
+    {
+      "code": "4400",
+      "name": "Membership fees",
+      "type": "income",
+      "tax_code": "STD"
+    },
+    {
+      "code": "4500",
+      "name": "Donations",
+      "type": "income",
+      "tax_code": "EXEMPT"
+    },
+    {
+      "code": "4600",
+      "name": "Fundraising",
+      "type": "income",
+      "tax_code": "STD"
+    },
+    {
+      "code": "4700",
+      "name": "Grants",
+      "type": "income",
+      "tax_code": "EXEMPT"
+    }
+  ],
+  "club_renames": {
+    "3000": "Accumulated funds",
+    "3200": "Retained surplus",
+    "4000": "Sales and canteen"
+  },
+  "roles": {
+    "receivable": "1100",
+    "payable": "2000",
+    "retained_earnings": "3200",
+    "stock": "1200",
+    "cost_of_sales": "5000"
+  },
+  "documents": {
+    "registered": "Tax Invoice",
+    "unregistered": "Invoice",
+    "number_label": "Tax number",
+    "credit": "Credit Note",
+    "quote": "Quote",
+    "statement": "Statement"
+  },
+  "year_end_help": {
+    "stock_rule": "If you sell goods, count what's left at the end of the year, value it (usually at what it cost you), and enter the total here. Your tax authority or accountant can tell you whether small businesses can skip this.",
+    "lock": "Lock the year once your accountant has finished with it, or once the return is filed. Nobody can then add, change or void anything dated in it, which keeps the figures you reported safe. The owner can move the lock date back if something genuinely needs fixing."
+  }
+}

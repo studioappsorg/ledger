@@ -1,0 +1,91 @@
+{
+  // Run and Debug (⇧⌘D): pick "LedgerStudio" and press ▶ (or F5). Nothing to do first.
+  // The first run makes .venv and installs the packages (a minute or two); after that it
+  // starts in seconds. Everything shows in the Debug Console, and the browser opens at
+  // http://localhost:8090 when the server is ready.
+  // The "Server (Python breakpoints)" configurations stop at breakpoints in server/; use them
+  // once the first F5 has made .venv.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "LedgerStudio",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/dev.mjs",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "outputCapture": "std",
+      "skipFiles": ["<node_internals>/**"],
+      "serverReadyAction": {
+        "pattern": "Uvicorn running on https?://[^:]+:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "LedgerStudio (fresh install in data-fresh)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/dev.mjs",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "LEDGERSTUDIO_PORT": "8091",
+        "LEDGERSTUDIO_DATA_DIR": "${workspaceFolder}/data-fresh"
+      },
+      "console": "internalConsole",
+      "outputCapture": "std",
+      "skipFiles": ["<node_internals>/**"],
+      "serverReadyAction": {
+        "pattern": "Uvicorn running on https?://[^:]+:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Server (Python breakpoints)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "ledgerstudio.cli",
+      "args": ["serve", "--port", "8090"],
+      "cwd": "${workspaceFolder}/server",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      "env": {
+        "LEDGERSTUDIO_WEB_WATCH": "1",
+        "LEDGERSTUDIO_DATA_DIR": "${workspaceFolder}/data",
+        "LEDGERSTUDIO_BASE_URL": "http://localhost:8090"
+      },
+      "console": "internalConsole",
+      "justMyCode": true,
+      "serverReadyAction": {
+        "pattern": "Uvicorn running on https?://[^:]+:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Tests: all",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q"],
+      "cwd": "${workspaceFolder}/server",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      "console": "internalConsole",
+      "justMyCode": false
+    },
+    {
+      "name": "Tests: this file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q", "${file}"],
+      "cwd": "${workspaceFolder}/server",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      "console": "internalConsole",
+      "justMyCode": false
+    }
+  ]
+}

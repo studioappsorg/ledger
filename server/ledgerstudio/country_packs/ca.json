@@ -1,0 +1,655 @@
+{
+  "format": "ledgerstudio-pack",
+  "version": 1,
+  "country": "CA",
+  "name": "Canada",
+  "currency": "CAD",
+  "year_end": {
+    "month": 12,
+    "day": 31
+  },
+  "tax": {
+    "name": "GST/HST",
+    "registration_threshold": "30000.00",
+    "bases": [
+      "accrual"
+    ],
+    "periods": [
+      "annual",
+      "quarterly",
+      "monthly"
+    ],
+    "default_period": "annual",
+    "return": "GST/HST return",
+    "registered_label": "We're registered for GST/HST",
+    "lodge": "CRA My Business Account or GST/HST NETFILE (PST and QST go on the province's own return)",
+    "verify": "Check rates, lines and thresholds against canada.ca (CRA), Revenu Québec and the provinces before release.",
+    "box_labels": {
+      "101": "Sales and other revenue (excluding GST/HST and PST)",
+      "103": "GST/HST collected or collectible",
+      "106": "Input tax credits (GST/HST on purchases)",
+      "PST": "PST or RST collected (provincial return)",
+      "QST": "QST collected (Revenu Québec return)",
+      "QST_ITR": "QST input tax refunds (Revenu Québec return)"
+    },
+    "return_components": [
+      "GST",
+      "HST13",
+      "HST_NS",
+      "HST15"
+    ],
+    "regional_boxes": [
+      "PST",
+      "QST",
+      "QST_ITR"
+    ]
+  },
+  "region_label": "Province or territory",
+  "regions": [
+    {
+      "code": "AB",
+      "name": "Alberta",
+      "default_tax_code": "GST"
+    },
+    {
+      "code": "BC",
+      "name": "British Columbia",
+      "default_tax_code": "GST_PST_BC",
+      "boxes": [
+        "PST"
+      ]
+    },
+    {
+      "code": "MB",
+      "name": "Manitoba",
+      "default_tax_code": "GST_RST_MB",
+      "boxes": [
+        "PST"
+      ]
+    },
+    {
+      "code": "NB",
+      "name": "New Brunswick",
+      "default_tax_code": "HST15"
+    },
+    {
+      "code": "NL",
+      "name": "Newfoundland and Labrador",
+      "default_tax_code": "HST15"
+    },
+    {
+      "code": "NT",
+      "name": "Northwest Territories",
+      "default_tax_code": "GST"
+    },
+    {
+      "code": "NS",
+      "name": "Nova Scotia",
+      "default_tax_code": "HST_NS"
+    },
+    {
+      "code": "NU",
+      "name": "Nunavut",
+      "default_tax_code": "GST"
+    },
+    {
+      "code": "ON",
+      "name": "Ontario",
+      "default_tax_code": "HST13"
+    },
+    {
+      "code": "PE",
+      "name": "Prince Edward Island",
+      "default_tax_code": "HST15"
+    },
+    {
+      "code": "QC",
+      "name": "Quebec",
+      "default_tax_code": "GST_QST",
+      "boxes": [
+        "QST",
+        "QST_ITR"
+      ]
+    },
+    {
+      "code": "SK",
+      "name": "Saskatchewan",
+      "default_tax_code": "GST_PST_SK",
+      "boxes": [
+        "PST"
+      ]
+    },
+    {
+      "code": "YT",
+      "name": "Yukon",
+      "default_tax_code": "GST"
+    }
+  ],
+  "components": [
+    {
+      "code": "GST",
+      "name": "GST",
+      "base": "net",
+      "account": "2100",
+      "claimable": true,
+      "rates": [
+        {
+          "from": "2008-01-01",
+          "rate": "5"
+        }
+      ]
+    },
+    {
+      "code": "HST13",
+      "name": "HST (Ontario)",
+      "base": "net",
+      "account": "2100",
+      "claimable": true,
+      "rates": [
+        {
+          "from": "2010-07-01",
+          "rate": "13"
+        }
+      ]
+    },
+    {
+      "code": "HST_NS",
+      "name": "HST (Nova Scotia)",
+      "base": "net",
+      "account": "2100",
+      "claimable": true,
+      "rates": [
+        {
+          "from": "2010-07-01",
+          "rate": "15"
+        },
+        {
+          "from": "2025-04-01",
+          "rate": "14"
+        }
+      ]
+    },
+    {
+      "code": "HST15",
+      "name": "HST (New Brunswick, Newfoundland and Labrador, Prince Edward Island)",
+      "base": "net",
+      "account": "2100",
+      "claimable": true,
+      "rates": [
+        {
+          "from": "2016-10-01",
+          "rate": "15"
+        }
+      ]
+    },
+    {
+      "code": "PST_BC",
+      "name": "PST (British Columbia)",
+      "base": "net",
+      "account": "2110",
+      "claimable": false,
+      "rates": [
+        {
+          "from": "2013-04-01",
+          "rate": "7"
+        }
+      ]
+    },
+    {
+      "code": "RST_MB",
+      "name": "RST (Manitoba)",
+      "base": "net",
+      "account": "2110",
+      "claimable": false,
+      "rates": [
+        {
+          "from": "2019-07-01",
+          "rate": "7"
+        }
+      ]
+    },
+    {
+      "code": "PST_SK",
+      "name": "PST (Saskatchewan)",
+      "base": "net",
+      "account": "2110",
+      "claimable": false,
+      "rates": [
+        {
+          "from": "2017-03-23",
+          "rate": "6"
+        }
+      ]
+    },
+    {
+      "code": "QST",
+      "name": "QST (Quebec)",
+      "base": "net",
+      "account": "2120",
+      "claimable": true,
+      "rates": [
+        {
+          "from": "2013-01-01",
+          "rate": "9.975"
+        }
+      ]
+    }
+  ],
+  "tax_codes": [
+    {
+      "code": "GST",
+      "name": "GST 5%",
+      "description": "Alberta, the territories, or GST only",
+      "components": [
+        "GST"
+      ],
+      "boxes": {
+        "sales": {
+          "101": "net",
+          "103": "tax"
+        },
+        "purchases": {
+          "106": "tax"
+        }
+      }
+    },
+    {
+      "code": "HST13",
+      "name": "HST 13%",
+      "description": "Ontario",
+      "components": [
+        "HST13"
+      ],
+      "boxes": {
+        "sales": {
+          "101": "net",
+          "103": "tax"
+        },
+        "purchases": {
+          "106": "tax"
+        }
+      }
+    },
+    {
+      "code": "HST_NS",
+      "name": "HST 14%",
+      "description": "Nova Scotia (15% before April 1, 2025)",
+      "components": [
+        "HST_NS"
+      ],
+      "boxes": {
+        "sales": {
+          "101": "net",
+          "103": "tax"
+        },
+        "purchases": {
+          "106": "tax"
+        }
+      }
+    },
+    {
+      "code": "HST15",
+      "name": "HST 15%",
+      "description": "New Brunswick, Newfoundland and Labrador, Prince Edward Island",
+      "components": [
+        "HST15"
+      ],
+      "boxes": {
+        "sales": {
+          "101": "net",
+          "103": "tax"
+        },
+        "purchases": {
+          "106": "tax"
+        }
+      }
+    },
+    {
+      "code": "GST_PST_BC",
+      "name": "GST 5% + PST 7%",
+      "description": "British Columbia",
+      "components": [
+        "GST",
+        "PST_BC"
+      ],
+      "boxes": {
+        "sales": {
+          "101": "net",
+          "103": "tax:GST",
+          "PST": "tax:PST_BC"
+        },
+        "purchases": {
+          "106": "tax:GST"
+        }
+      }
+    },
+    {
+      "code": "GST_RST_MB",
+      "name": "GST 5% + RST 7%",
+      "description": "Manitoba",
+      "components": [
+        "GST",
+        "RST_MB"
+      ],
+      "boxes": {
+        "sales": {
+          "101": "net",
+          "103": "tax:GST",
+          "PST": "tax:RST_MB"
+        },
+        "purchases": {
+          "106": "tax:GST"
+        }
+      }
+    },
+    {
+      "code": "GST_PST_SK",
+      "name": "GST 5% + PST 6%",
+      "description": "Saskatchewan",
+      "components": [
+        "GST",
+        "PST_SK"
+      ],
+      "boxes": {
+        "sales": {
+          "101": "net",
+          "103": "tax:GST",
+          "PST": "tax:PST_SK"
+        },
+        "purchases": {
+          "106": "tax:GST"
+        }
+      }
+    },
+    {
+      "code": "GST_QST",
+      "name": "GST 5% + QST 9.975%",
+      "description": "Quebec",
+      "components": [
+        "GST",
+        "QST"
+      ],
+      "boxes": {
+        "sales": {
+          "101": "net",
+          "103": "tax:GST",
+          "QST": "tax:QST"
+        },
+        "purchases": {
+          "106": "tax:GST",
+          "QST_ITR": "tax:QST"
+        }
+      }
+    },
+    {
+      "code": "ZERO",
+      "name": "Zero-rated",
+      "description": "Zero-rated supplies, e.g. basic groceries, exports",
+      "components": [],
+      "boxes": {
+        "sales": {
+          "101": "net"
+        },
+        "purchases": {}
+      }
+    },
+    {
+      "code": "EXEMPT",
+      "name": "Exempt",
+      "description": "Exempt supplies, e.g. most financial services, residential rent",
+      "components": [],
+      "boxes": {
+        "sales": {
+          "101": "net"
+        },
+        "purchases": {}
+      }
+    },
+    {
+      "code": "NT",
+      "name": "No GST/HST",
+      "description": "Outside GST/HST: wages, loans, owner contributions, transfers",
+      "components": [],
+      "boxes": {
+        "sales": {},
+        "purchases": {}
+      }
+    }
+  ],
+  "accounts": [
+    {
+      "code": "1000",
+      "name": "Bank account",
+      "type": "asset",
+      "bank": true
+    },
+    {
+      "code": "1050",
+      "name": "Cash on hand",
+      "type": "asset",
+      "bank": true
+    },
+    {
+      "code": "1100",
+      "name": "Accounts receivable",
+      "type": "asset"
+    },
+    {
+      "code": "1200",
+      "name": "Stock on hand",
+      "type": "asset"
+    },
+    {
+      "code": "1500",
+      "name": "Equipment",
+      "type": "asset",
+      "tax_code": "@default"
+    },
+    {
+      "code": "2000",
+      "name": "Accounts payable",
+      "type": "liability"
+    },
+    {
+      "code": "2100",
+      "name": "GST/HST payable",
+      "type": "liability"
+    },
+    {
+      "code": "2110",
+      "name": "PST payable",
+      "type": "liability"
+    },
+    {
+      "code": "2120",
+      "name": "QST payable",
+      "type": "liability"
+    },
+    {
+      "code": "2300",
+      "name": "Loans",
+      "type": "liability"
+    },
+    {
+      "code": "3000",
+      "name": "Owner's capital",
+      "type": "equity"
+    },
+    {
+      "code": "3100",
+      "name": "Owner's drawings",
+      "type": "equity"
+    },
+    {
+      "code": "3200",
+      "name": "Retained earnings",
+      "type": "equity"
+    },
+    {
+      "code": "4000",
+      "name": "Sales",
+      "type": "income",
+      "tax_code": "@default"
+    },
+    {
+      "code": "4100",
+      "name": "Services income",
+      "type": "income",
+      "tax_code": "@default"
+    },
+    {
+      "code": "4200",
+      "name": "Interest income",
+      "type": "income",
+      "tax_code": "EXEMPT"
+    },
+    {
+      "code": "4300",
+      "name": "Other income",
+      "type": "income",
+      "tax_code": "@default"
+    },
+    {
+      "code": "5000",
+      "name": "Cost of goods sold",
+      "type": "expense",
+      "tax_code": "@default"
+    },
+    {
+      "code": "6000",
+      "name": "Advertising",
+      "type": "expense",
+      "tax_code": "@default"
+    },
+    {
+      "code": "6050",
+      "name": "Bank fees",
+      "type": "expense",
+      "tax_code": "EXEMPT"
+    },
+    {
+      "code": "6100",
+      "name": "Computer and software",
+      "type": "expense",
+      "tax_code": "@default"
+    },
+    {
+      "code": "6150",
+      "name": "Insurance",
+      "type": "expense",
+      "tax_code": "EXEMPT"
+    },
+    {
+      "code": "6200",
+      "name": "Motor vehicle",
+      "type": "expense",
+      "tax_code": "@default"
+    },
+    {
+      "code": "6250",
+      "name": "Office supplies",
+      "type": "expense",
+      "tax_code": "@default"
+    },
+    {
+      "code": "6300",
+      "name": "Rent",
+      "type": "expense",
+      "tax_code": "@default"
+    },
+    {
+      "code": "6350",
+      "name": "Repairs and maintenance",
+      "type": "expense",
+      "tax_code": "@default"
+    },
+    {
+      "code": "6400",
+      "name": "Subscriptions",
+      "type": "expense",
+      "tax_code": "@default"
+    },
+    {
+      "code": "6450",
+      "name": "Telephone and internet",
+      "type": "expense",
+      "tax_code": "@default"
+    },
+    {
+      "code": "6500",
+      "name": "Travel",
+      "type": "expense",
+      "tax_code": "@default"
+    },
+    {
+      "code": "6550",
+      "name": "Utilities",
+      "type": "expense",
+      "tax_code": "@default"
+    },
+    {
+      "code": "6600",
+      "name": "Accounting and legal",
+      "type": "expense",
+      "tax_code": "@default"
+    },
+    {
+      "code": "6650",
+      "name": "Contractors",
+      "type": "expense",
+      "tax_code": "@default"
+    }
+  ],
+  "club_accounts": [
+    {
+      "code": "4400",
+      "name": "Membership fees",
+      "type": "income",
+      "tax_code": "@default"
+    },
+    {
+      "code": "4500",
+      "name": "Donations",
+      "type": "income",
+      "tax_code": "EXEMPT"
+    },
+    {
+      "code": "4600",
+      "name": "Fundraising",
+      "type": "income",
+      "tax_code": "@default"
+    },
+    {
+      "code": "4700",
+      "name": "Grants",
+      "type": "income",
+      "tax_code": "EXEMPT"
+    }
+  ],
+  "club_renames": {
+    "3000": "Accumulated funds",
+    "3200": "Retained surplus",
+    "4000": "Sales and canteen"
+  },
+  "roles": {
+    "receivable": "1100",
+    "payable": "2000",
+    "retained_earnings": "3200",
+    "stock": "1200",
+    "cost_of_sales": "5000"
+  },
+  "documents": {
+    "registered": "Invoice",
+    "unregistered": "Invoice",
+    "number_label": "GST/HST number",
+    "credit": "Credit Note",
+    "quote": "Quote",
+    "statement": "Statement"
+  },
+  "year_end_help": {
+    "stock_rule": "At the end of each fiscal year, count your inventory and value it, usually at the lower of what it cost you and its fair market value, then enter the total here. The CRA expects the same valuation method from year to year.",
+    "source": "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4002.html",
+    "source_label": "CRA: Business and professional income (T4002)",
+    "lock": "Lock the year once your accountant has finished with it, or once the return is filed. Nobody can then add, change or void anything dated in it, which keeps the figures you reported safe. The owner can move the lock date back if something genuinely needs fixing."
+  }
+}

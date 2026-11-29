@@ -1,0 +1,33 @@
+"""Clicks through a supplier bill: create, approve, attach the PDF (run after browser-sales.py)."""
+import os
+from playwright.sync_api import sync_playwright
+base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledgerstudio-shots/"); os.makedirs(out, exist_ok=True)
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    page = b.new_page(viewport={"width": 1280, "height": 900})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.goto(base)
+    page.get_by_label("Email").fill("gavin@example.com"); page.get_by_label("Password").fill("correct horse battery")
+    page.get_by_role("button", name="Log in").click()
+    page.get_by_role("button", name="Money out").wait_for()
+    page.goto(base + "/contacts"); page.get_by_role("button", name="Add a contact").click()
+    page.get_by_label("Name").first.fill("Joe's Electrical"); page.locator("#field-type").select_option("supplier")
+    page.get_by_role("button", name="Add contact").click(); page.get_by_role("button", name="Archive").wait_for()
+    page.goto(base + "/bills/new")
+    page.locator("#field-supplier").select_option(label="Joe's Electrical")
+    page.get_by_label("Description", exact=True).fill("Rewire shed")
+    page.get_by_label("Price", exact=True).fill("400")
+    page.get_by_label("Account", exact=True).select_option(label="6650 · Contractors")
+    page.locator("#field-reference").fill("JE-2231")
+    page.get_by_role("button", name="Save draft").click()
+    page.get_by_role("button", name="Approve").click()
+    page.get_by_role("button", name="Record a payment").wait_for()
+    page.locator('input[type="file"]').set_input_files({"name": "bill.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 bill"})
+    page.get_by_text("bill.pdf").wait_for()
+    page.screenshot(path=out + "b1-bill.png", full_page=True)
+    page.goto(base + "/bills"); page.wait_for_load_state("networkidle")
+    page.screenshot(path=out + "b2-purchases.png", full_page=True)
+    print("errors:", errors)
+    b.close()

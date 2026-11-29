@@ -1,0 +1,25 @@
+# Development stack. Owners will install with the one-line installer instead (0.7).
+#   docker compose up --build
+#   docker compose exec app ledgerstudio create-api-key --name dev
+services:
+  app:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      LEDGERSTUDIO_BASE_URL: http://localhost:8080
+    volumes:
+      - data:/data
+
+  # Catches every email the app sends, for testing without a real server.
+  # Web UI: http://localhost:8025. In Settings -> Email use host "mailpit", port 1025, security None.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+volumes:
+  data:

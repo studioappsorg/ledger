@@ -1,0 +1,429 @@
+{
+  "format": "ledgerstudio-pack",
+  "version": 1,
+  "country": "US",
+  "name": "United States (local sellers)",
+  "currency": "USD",
+  "year_end": {
+    "month": 12,
+    "day": 31
+  },
+  "tax": {
+    "name": "Sales tax",
+    "bases": [
+      "accrual",
+      "cash"
+    ],
+    "periods": [
+      "monthly",
+      "quarterly",
+      "annual"
+    ],
+    "default_period": "quarterly",
+    "return": "State sales tax return",
+    "user_rates": true,
+    "verify": "Rates are entered by the user from their state's website. Check Schedule C line numbers against the current IRS form.",
+    "box_labels": {
+      "gross_sales": "Gross sales",
+      "taxable_sales": "Taxable sales",
+      "exempt_sales": "Exempt sales",
+      "nontaxable_sales": "Non-taxable sales",
+      "tax_collected": "Sales tax collected"
+    },
+    "registered_label": "We collect sales tax",
+    "registered_hint": "You enter your location's rates in Settings after this.",
+    "lodge": "your state's sales tax website"
+  },
+  "components": [
+    {
+      "code": "STATE",
+      "name": "State sales tax",
+      "base": "net",
+      "account": "2100",
+      "claimable": false,
+      "user_rates": true,
+      "rates": [
+        {
+          "from": "2000-01-01",
+          "rate": "0"
+        }
+      ]
+    },
+    {
+      "code": "COUNTY",
+      "name": "County sales tax",
+      "base": "net",
+      "account": "2100",
+      "claimable": false,
+      "user_rates": true,
+      "rates": [
+        {
+          "from": "2000-01-01",
+          "rate": "0"
+        }
+      ]
+    },
+    {
+      "code": "CITY",
+      "name": "City sales tax",
+      "base": "net",
+      "account": "2100",
+      "claimable": false,
+      "user_rates": true,
+      "rates": [
+        {
+          "from": "2000-01-01",
+          "rate": "0"
+        }
+      ]
+    },
+    {
+      "code": "DISTRICT",
+      "name": "Special district sales tax",
+      "base": "net",
+      "account": "2100",
+      "claimable": false,
+      "user_rates": true,
+      "rates": [
+        {
+          "from": "2000-01-01",
+          "rate": "0"
+        }
+      ]
+    }
+  ],
+  "tax_codes": [
+    {
+      "code": "TAX",
+      "name": "Taxable",
+      "description": "Taxable at your location's combined rate",
+      "components": [
+        "STATE",
+        "COUNTY",
+        "CITY",
+        "DISTRICT"
+      ],
+      "boxes": {
+        "sales": {
+          "gross_sales": "net",
+          "taxable_sales": "net",
+          "tax_collected": "tax"
+        },
+        "purchases": {}
+      }
+    },
+    {
+      "code": "EXEMPT",
+      "name": "Exempt sale",
+      "description": "Exempt, e.g. for resale with the buyer's certificate",
+      "components": [],
+      "boxes": {
+        "sales": {
+          "gross_sales": "net",
+          "exempt_sales": "net"
+        },
+        "purchases": {}
+      }
+    },
+    {
+      "code": "NONTAX",
+      "name": "Not taxable",
+      "description": "Not subject to sales tax, e.g. many services",
+      "components": [],
+      "boxes": {
+        "sales": {
+          "gross_sales": "net",
+          "nontaxable_sales": "net"
+        },
+        "purchases": {}
+      }
+    },
+    {
+      "code": "NT",
+      "name": "No sales tax",
+      "description": "Purchases and transfers with no sales tax",
+      "components": [],
+      "boxes": {
+        "sales": {},
+        "purchases": {}
+      }
+    }
+  ],
+  "accounts": [
+    {
+      "code": "1000",
+      "name": "Checking account",
+      "type": "asset",
+      "bank": true
+    },
+    {
+      "code": "1050",
+      "name": "Cash on hand",
+      "type": "asset",
+      "bank": true
+    },
+    {
+      "code": "1100",
+      "name": "Accounts receivable",
+      "type": "asset"
+    },
+    {
+      "code": "1200",
+      "name": "Inventory",
+      "type": "asset"
+    },
+    {
+      "code": "1500",
+      "name": "Equipment",
+      "type": "asset",
+      "tax_code": "NT"
+    },
+    {
+      "code": "2000",
+      "name": "Accounts payable",
+      "type": "liability"
+    },
+    {
+      "code": "2100",
+      "name": "Sales tax payable",
+      "type": "liability"
+    },
+    {
+      "code": "2300",
+      "name": "Loans",
+      "type": "liability"
+    },
+    {
+      "code": "3000",
+      "name": "Owner's capital",
+      "type": "equity"
+    },
+    {
+      "code": "3100",
+      "name": "Owner's draws",
+      "type": "equity"
+    },
+    {
+      "code": "3200",
+      "name": "Retained earnings",
+      "type": "equity"
+    },
+    {
+      "code": "4000",
+      "name": "Sales",
+      "type": "income",
+      "tax_code": "TAX",
+      "report_line": "Schedule C line 1"
+    },
+    {
+      "code": "4050",
+      "name": "Returns and allowances",
+      "type": "income",
+      "tax_code": "TAX",
+      "report_line": "Schedule C line 2"
+    },
+    {
+      "code": "4100",
+      "name": "Services income",
+      "type": "income",
+      "tax_code": "NONTAX",
+      "report_line": "Schedule C line 1"
+    },
+    {
+      "code": "4300",
+      "name": "Other income",
+      "type": "income",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 6"
+    },
+    {
+      "code": "5000",
+      "name": "Cost of goods sold",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 4"
+    },
+    {
+      "code": "6000",
+      "name": "Advertising",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 8"
+    },
+    {
+      "code": "6050",
+      "name": "Bank fees",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 27a"
+    },
+    {
+      "code": "6100",
+      "name": "Car and truck expenses",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 9"
+    },
+    {
+      "code": "6150",
+      "name": "Contract labor",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 11"
+    },
+    {
+      "code": "6200",
+      "name": "Insurance",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 15"
+    },
+    {
+      "code": "6250",
+      "name": "Legal and professional services",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 17"
+    },
+    {
+      "code": "6300",
+      "name": "Office expense",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 18"
+    },
+    {
+      "code": "6350",
+      "name": "Rent",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 20b"
+    },
+    {
+      "code": "6400",
+      "name": "Repairs and maintenance",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 21"
+    },
+    {
+      "code": "6450",
+      "name": "Supplies",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 22"
+    },
+    {
+      "code": "6500",
+      "name": "Taxes and licenses",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 23"
+    },
+    {
+      "code": "6550",
+      "name": "Travel",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 24a"
+    },
+    {
+      "code": "6600",
+      "name": "Meals",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 24b"
+    },
+    {
+      "code": "6650",
+      "name": "Utilities",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 25"
+    },
+    {
+      "code": "6700",
+      "name": "Software and subscriptions",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 27a"
+    },
+    {
+      "code": "6750",
+      "name": "Telephone and internet",
+      "type": "expense",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 27a"
+    }
+  ],
+  "club_accounts": [
+    {
+      "code": "4400",
+      "name": "Membership fees",
+      "type": "income",
+      "tax_code": "NONTAX",
+      "report_line": "Schedule C line 6"
+    },
+    {
+      "code": "4500",
+      "name": "Donations",
+      "type": "income",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 6"
+    },
+    {
+      "code": "4600",
+      "name": "Fundraising",
+      "type": "income",
+      "tax_code": "NONTAX",
+      "report_line": "Schedule C line 6"
+    },
+    {
+      "code": "4700",
+      "name": "Grants",
+      "type": "income",
+      "tax_code": "NT",
+      "report_line": "Schedule C line 6"
+    }
+  ],
+  "club_renames": {
+    "3000": "Accumulated funds",
+    "3200": "Retained surplus",
+    "4000": "Sales and canteen"
+  },
+  "roles": {
+    "receivable": "1100",
+    "payable": "2000",
+    "retained_earnings": "3200",
+    "stock": "1200",
+    "cost_of_sales": "5000"
+  },
+  "documents": {
+    "registered": "Invoice",
+    "unregistered": "Invoice",
+    "number_label": "EIN",
+    "credit": "Credit Memo",
+    "quote": "Estimate",
+    "statement": "Statement"
+  },
+  "form_1099": {
+    "name": "Form 1099-NEC",
+    "thresholds": [
+      {
+        "from_year": 2000,
+        "amount": "600.00"
+      },
+      {
+        "from_year": 2026,
+        "amount": "2000.00"
+      }
+    ],
+    "verify": "From 2027 the threshold is adjusted for inflation each year: add each year's figure here."
+  },
+  "year_end_help": {
+    "stock_rule": "If your average annual gross receipts for the last three years are $32 million or less (the 2026 figure, adjusted for inflation each year), you're a small business taxpayer and can choose a simpler way to account for inventory under section 471(c), for example treating it as non-incidental materials and supplies. Ask your tax preparer which method you use. If you count inventory at year end, enter its value here: the change from last year moves between Inventory and Cost of goods sold, which flows to Schedule C Part III.",
+    "source": "https://www.irs.gov/publications/p334",
+    "source_label": "IRS Publication 334: Tax Guide for Small Business",
+    "lock": "Lock the year once your accountant has finished with it, or once the return is filed. Nobody can then add, change or void anything dated in it, which keeps the figures you reported safe. The owner can move the lock date back if something genuinely needs fixing."
+  }
+}

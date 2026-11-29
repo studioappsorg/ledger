@@ -1,0 +1,405 @@
+{
+  "format": "ledgerstudio-pack",
+  "version": 1,
+  "country": "AU",
+  "name": "Australia",
+  "currency": "AUD",
+  "year_end": {
+    "month": 6,
+    "day": 30
+  },
+  "tax": {
+    "name": "GST",
+    "registration_threshold": "75000.00",
+    "not_for_profit_threshold": "150000.00",
+    "bases": [
+      "cash",
+      "accrual"
+    ],
+    "periods": [
+      "quarterly",
+      "monthly",
+      "annual"
+    ],
+    "default_period": "quarterly",
+    "return": "Simpler BAS",
+    "verify": "Check rates, labels and thresholds against ato.gov.au before release.",
+    "box_labels": {
+      "G1": "Total sales (including GST)",
+      "1A": "GST on sales",
+      "1B": "GST on purchases",
+      "1C": "Wine equalisation tax payable",
+      "1D": "Wine equalisation tax refundable"
+    },
+    "registered_label": "We're registered for GST",
+    "lodge": "ATO Online services (or give them to your tax agent)"
+  },
+  "components": [
+    {
+      "code": "GST",
+      "name": "GST",
+      "base": "net",
+      "account": "2100",
+      "claimable": true,
+      "rates": [
+        {
+          "from": "2000-07-01",
+          "rate": "10"
+        }
+      ]
+    },
+    {
+      "code": "WET",
+      "name": "Wine equalisation tax",
+      "base": "net",
+      "account": "2150",
+      "claimable": true,
+      "rates": [
+        {
+          "from": "2000-07-01",
+          "rate": "29"
+        }
+      ]
+    },
+    {
+      "code": "GST_WET",
+      "name": "GST",
+      "base": "compound",
+      "account": "2100",
+      "claimable": true,
+      "rates": [
+        {
+          "from": "2000-07-01",
+          "rate": "10"
+        }
+      ]
+    }
+  ],
+  "tax_codes": [
+    {
+      "code": "GST",
+      "name": "GST",
+      "description": "Taxable at 10%",
+      "components": [
+        "GST"
+      ],
+      "boxes": {
+        "sales": {
+          "G1": "gross",
+          "1A": "tax"
+        },
+        "purchases": {
+          "1B": "tax"
+        }
+      }
+    },
+    {
+      "code": "FRE",
+      "name": "GST-free",
+      "description": "GST-free supplies, e.g. basic food, some health and education",
+      "components": [],
+      "boxes": {
+        "sales": {
+          "G1": "gross"
+        },
+        "purchases": {}
+      }
+    },
+    {
+      "code": "EXP",
+      "name": "Export",
+      "description": "GST-free exports",
+      "components": [],
+      "boxes": {
+        "sales": {
+          "G1": "gross"
+        },
+        "purchases": {}
+      }
+    },
+    {
+      "code": "INP",
+      "name": "Input taxed",
+      "description": "Input-taxed, e.g. interest, residential rent, bank fees",
+      "components": [],
+      "boxes": {
+        "sales": {
+          "G1": "gross"
+        },
+        "purchases": {}
+      }
+    },
+    {
+      "code": "WET",
+      "name": "Wine (WET and GST)",
+      "description": "Wine sales: 29% WET on the wholesale value, then GST on the price including WET",
+      "components": [
+        "WET",
+        "GST_WET"
+      ],
+      "boxes": {
+        "sales": {
+          "G1": "gross",
+          "1A": "tax:GST_WET",
+          "1C": "tax:WET"
+        },
+        "purchases": {
+          "1B": "tax:GST_WET",
+          "1D": "tax:WET"
+        }
+      }
+    },
+    {
+      "code": "NT",
+      "name": "Not reportable",
+      "description": "Outside the GST system: wages, loans, owner contributions, transfers",
+      "components": [],
+      "boxes": {
+        "sales": {},
+        "purchases": {}
+      }
+    }
+  ],
+  "accounts": [
+    {
+      "code": "1000",
+      "name": "Bank account",
+      "type": "asset",
+      "bank": true
+    },
+    {
+      "code": "1050",
+      "name": "Cash on hand",
+      "type": "asset",
+      "bank": true
+    },
+    {
+      "code": "1100",
+      "name": "Accounts receivable",
+      "type": "asset"
+    },
+    {
+      "code": "1200",
+      "name": "Stock on hand",
+      "type": "asset"
+    },
+    {
+      "code": "1500",
+      "name": "Equipment",
+      "type": "asset",
+      "tax_code": "GST"
+    },
+    {
+      "code": "2000",
+      "name": "Accounts payable",
+      "type": "liability"
+    },
+    {
+      "code": "2100",
+      "name": "GST",
+      "type": "liability"
+    },
+    {
+      "code": "2150",
+      "name": "Wine equalisation tax",
+      "type": "liability"
+    },
+    {
+      "code": "2300",
+      "name": "Loans",
+      "type": "liability"
+    },
+    {
+      "code": "3000",
+      "name": "Owner's capital",
+      "type": "equity"
+    },
+    {
+      "code": "3100",
+      "name": "Owner's drawings",
+      "type": "equity"
+    },
+    {
+      "code": "3200",
+      "name": "Retained earnings",
+      "type": "equity"
+    },
+    {
+      "code": "4000",
+      "name": "Sales",
+      "type": "income",
+      "tax_code": "GST"
+    },
+    {
+      "code": "4100",
+      "name": "Services income",
+      "type": "income",
+      "tax_code": "GST"
+    },
+    {
+      "code": "4200",
+      "name": "Interest income",
+      "type": "income",
+      "tax_code": "INP"
+    },
+    {
+      "code": "4300",
+      "name": "Other income",
+      "type": "income",
+      "tax_code": "GST"
+    },
+    {
+      "code": "5000",
+      "name": "Cost of goods sold",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6000",
+      "name": "Advertising",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6050",
+      "name": "Bank fees",
+      "type": "expense",
+      "tax_code": "INP"
+    },
+    {
+      "code": "6100",
+      "name": "Computer and software",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6150",
+      "name": "Insurance",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6200",
+      "name": "Motor vehicle",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6250",
+      "name": "Office supplies",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6300",
+      "name": "Rent",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6350",
+      "name": "Repairs and maintenance",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6400",
+      "name": "Subscriptions",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6450",
+      "name": "Telephone and internet",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6500",
+      "name": "Travel",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6550",
+      "name": "Utilities",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6600",
+      "name": "Accounting and legal",
+      "type": "expense",
+      "tax_code": "GST"
+    },
+    {
+      "code": "6650",
+      "name": "Contractors",
+      "type": "expense",
+      "tax_code": "GST"
+    }
+  ],
+  "club_accounts": [
+    {
+      "code": "4400",
+      "name": "Membership fees",
+      "type": "income",
+      "tax_code": "GST"
+    },
+    {
+      "code": "4500",
+      "name": "Donations",
+      "type": "income",
+      "tax_code": "NT"
+    },
+    {
+      "code": "4600",
+      "name": "Fundraising",
+      "type": "income",
+      "tax_code": "GST"
+    },
+    {
+      "code": "4700",
+      "name": "Grants",
+      "type": "income",
+      "tax_code": "GST"
+    }
+  ],
+  "club_renames": {
+    "3000": "Accumulated funds",
+    "3200": "Retained surplus",
+    "4000": "Sales and canteen"
+  },
+  "roles": {
+    "receivable": "1100",
+    "payable": "2000",
+    "retained_earnings": "3200",
+    "stock": "1200",
+    "cost_of_sales": "5000"
+  },
+  "documents": {
+    "registered": "Tax Invoice",
+    "unregistered": "Invoice",
+    "number_label": "ABN",
+    "credit": "Adjustment Note",
+    "unregistered_credit": "Credit Note",
+    "quote": "Quote",
+    "statement": "Statement",
+    "required": {
+      "invoice": [
+        "Tax Invoice",
+        "GST Invoice"
+      ],
+      "credit_note": [
+        "Adjustment Note"
+      ]
+    },
+    "required_note": "The ATO requires a tax invoice to show it is intended to be one (\"Tax Invoice\" or \"GST Invoice\" in the heading is clearest), and an adjustment note to show it is one."
+  },
+  "year_end_help": {
+    "stock_rule": "Small businesses (aggregated turnover under $10 million, or under $50 million for some) can use the ATO's simplified trading stock rules. If a reasonable estimate of your closing stock differs from your opening stock by $5,000 or less, you don't have to do a stocktake or account for the change: your closing stock is treated as the same as your opening stock, and you can skip this step. If it differs by more than $5,000, count and value your stock (at cost, market selling value or replacement value) and enter the total here.",
+    "source": "https://www.ato.gov.au/businesses-and-organisations/income-deductions-and-concessions/income-and-deductions-for-business/in-detail/simplified-trading-stock-rules",
+    "source_label": "ATO: simplified trading stock rules",
+    "lock": "Lock the year once your accountant has finished with it, or once the return is filed. Nobody can then add, change or void anything dated in it, which keeps the figures you reported safe. The owner can move the lock date back if something genuinely needs fixing."
+  }
+}
