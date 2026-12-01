@@ -7,12 +7,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from ledgerstudio.app import create_app
-from ledgerstudio.auth import create_key, parse_scopes
-from ledgerstudio.config import Book, Settings
-from ledgerstudio.db import connect, transaction
-from ledgerstudio.entities import create as create_entity
-from ledgerstudio.entities import entity_ids
+from studioapps.ledger.app import create_app
+from studioapps.ledger.auth import create_key, parse_scopes
+from studioapps.ledger.config import Book, Settings
+from studioapps.ledger.db import connect, transaction
+from studioapps.ledger.entities import create as create_entity
+from studioapps.ledger.entities import entity_ids
 
 Headers = dict[str, str]
 

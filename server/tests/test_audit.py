@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from ledgerstudio import audit
-from ledgerstudio.cli import main
-from ledgerstudio.config import Settings
-from ledgerstudio.db import connect
+from studioapps.ledger import audit
+from studioapps.ledger.cli import main
+from studioapps.ledger.config import Settings
+from studioapps.ledger.db import connect
 
 from .conftest import OWNER, first_book
 from .test_entities import V1, books, call, login
@@ -146,7 +146,7 @@ def test_check_catches_entries_cut_off_the_end(
 ) -> None:
     csrf = shop(client)
     money_in(client, csrf, "5.00")
-    monkeypatch.setenv("LEDGERSTUDIO_DATA_DIR", str(settings.data_dir))
+    monkeypatch.setenv("LEDGER_DATA_DIR", str(settings.data_dir))
     assert main(["check"]) == 0
     capsys.readouterr()
 

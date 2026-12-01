@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# LedgerStudio installer: https://github.com/studioappsorg/ledger_studio
+# Ledger installer: https://github.com/studioappsorg/ledger
 #
 #   curl -fsSL https://getstudioapps.com/ledger | sudo bash
 #
@@ -9,7 +9,7 @@
 #   3. sets up the server's shared Caddy (the `studioapps` command, from studio-edge),
 #      which every Studio app on the server uses. It holds ports 80 and 443 and gets and
 #      renews each app's HTTPS certificate, so other Studio apps can share the server,
-#   4. runs LedgerStudio behind it, and adds a `ledgerstudio` command for updates,
+#   4. runs Ledger behind it, and adds a `ledger` command for updates,
 #      backups and logs, and a nightly backup and check of the books.
 #
 # Running it again is safe: it keeps your data and settings and updates the setup.
@@ -17,20 +17,21 @@
 # with its certificate; if that fails, the old setup is put back.
 #
 # Options (all optional; you're asked for anything missing):
-#   --domain books.example.com   the address LedgerStudio will live at
+#   --domain books.example.com   the address Ledger will live at
 #   --email you@example.com     for certificate expiry notices from Let's Encrypt
-#   --dir DIR                   where it's installed (default /opt/studioapps/ledgerstudio;
-#                               an install from before 0.9.16 stays in /opt/ledgerstudio)
-#   --image IMAGE               the LedgerStudio container image to run
+#   --dir DIR                   where it's installed (default /opt/studioapps/ledger; an install
+#                               from before the rename stays in /opt/studioapps/ledgerstudio,
+#                               and one from before 0.9.16 in /opt/ledgerstudio)
+#   --image IMAGE               the Ledger container image to run
 #   --edge-script FILE          install the shared Caddy's script from this file, not GitHub
-#   --caddy-extra TEXT          extra lines for LedgerStudio's site in Caddy, e.g. "tls internal"
+#   --caddy-extra TEXT          extra lines for Ledger's site in Caddy, e.g. "tls internal"
 #   --yes                       don't ask questions (needs --domain)
 #   --skip-dns-check            don't check the domain points here
 #   --dry-run                   write the files, but don't install or start anything
 
 # Plain `sh` (dash on Ubuntu) can't run this script. Say so before it trips over Bash syntax.
 if [ -z "${BASH_VERSION:-}" ]; then
-  echo "LedgerStudio's installer needs bash. Run it like this:" >&2
+  echo "Ledger's installer needs bash. Run it like this:" >&2
   echo "  curl -fsSL https://getstudioapps.com/ledger | sudo bash" >&2
   exit 1
 fi
@@ -40,11 +41,19 @@ set -Eeuo pipefail
 trap 'printf "\nError: the installer stopped unexpectedly (line %s). Please report this, with the output above.\n" "$LINENO" >&2' ERR
 
 # Until 1.0 the newest release; from 1.0, the major version (`:1`), so a future 2.0
-# with breaking changes never arrives through `ledgerstudio update` by surprise.
-DEFAULT_IMAGE="ghcr.io/studioappsorg/ledgerstudio:latest"
-DEFAULT_DIR="/opt/studioapps/ledgerstudio"
+# with breaking changes never arrives through `ledger update` by surprise.
+DEFAULT_IMAGE="ghcr.io/studioappsorg/ledger:latest"
+DEFAULT_DIR="/opt/studioapps/ledger"
+APP_UID=10001  # the container's ledger user
+
+# Before the rename to Ledger (0.10) it was LedgerStudio: in /opt/studioapps/ledgerstudio (or
+# /opt/ledgerstudio before 0.9.16), with a `ledgerstudio` command, LEDGERSTUDIO_* settings and
+# this image. Such a server stays in its folder and keeps its Docker project, its site on the
+# shared Caddy and its address there (ledgerstudio-app), so the running app is replaced in place
+# and never runs twice on the same books. The rest moves over.
+RENAMED_DIR="/opt/studioapps/ledgerstudio"
 OLD_DIR="/opt/ledgerstudio"  # installs from before 0.9.16 stay here
-APP_UID=10001  # the container's ledgerstudio user
+LEGACY_IMAGE="ghcr.io/studioappsorg/ledgerstudio"
 
 # The shared Caddy's script (studio-edge), pinned to the version this installer was tested
 # with. To move to a newer one, run install/server-test.sh with it, then change both values.
@@ -54,7 +63,7 @@ EDGE_URL="https://github.com/studioappsorg/studio-edge/releases/download/v$EDGE_
 # Fixed by studio-edge: the shared Caddy is always at 172.31.250.2 on the studioapps network.
 EDGE_CONTAINER="studioapps-edge"
 EDGE_DIR="${STUDIOAPPS_EDGE_DIR:-/opt/studioapps/edge}"
-SITE_NAME="ledgerstudio"
+SITE_NAME="ledger"  # and PROJECT, APP_HOST: see parse_args
 
 # Everything runs from main(), at the very end, so a half-downloaded script does nothing.
 
@@ -107,10 +116,19 @@ parse_args() {
   done
   DOMAIN=$(printf '%s' "$DOMAIN" | tr '[:upper:]' '[:lower:]' | sed 's|^https\{0,1\}://||; s|/.*$||')
   if [ -z "$DIR" ]; then
-    if [ -f "$OLD_DIR/.env" ]; then DIR=$OLD_DIR; else DIR=$DEFAULT_DIR; fi
+    DIR=$DEFAULT_DIR
+    if [ ! -f "$DIR/.env" ]; then
+      if [ -f "$RENAMED_DIR/.env" ]; then DIR=$RENAMED_DIR; elif [ -f "$OLD_DIR/.env" ]; then DIR=$OLD_DIR; fi
+    fi
   fi
   DIR=${DIR%/}
-  [ -n "$DIR" ] && [ "$DIR" != "/" ] || die "--dir needs a folder, e.g. --dir /opt/studioapps/ledgerstudio"
+  [ -n "$DIR" ] && [ "$DIR" != "/" ] || die "--dir needs a folder, e.g. --dir /opt/studioapps/ledger"
+  # An install from before the rename (any setup this installer didn't write) keeps its Docker
+  # project, site and address.
+  PROJECT=ledger; APP_HOST=ledger-app
+  if [ -f "$DIR/compose.yml" ] && ! grep -q '^name: ledger$' "$DIR/compose.yml"; then
+    PROJECT=ledgerstudio; SITE_NAME=ledgerstudio; APP_HOST=ledgerstudio-app
+  fi
   if [ -n "$EDGE_SCRIPT" ] && [ ! -f "$EDGE_SCRIPT" ]; then die "No such file: $EDGE_SCRIPT"; fi
 }
 
@@ -120,9 +138,9 @@ load_existing() {
     local key value
     while IFS='=' read -r key value; do
       case $key in
-        LEDGERSTUDIO_DOMAIN) [ -n "$DOMAIN" ] || DOMAIN=$value ;;
+        LEDGER_DOMAIN|LEDGERSTUDIO_DOMAIN) [ -n "$DOMAIN" ] || DOMAIN=$value ;;
         ACME_EMAIL) [ -n "$ACME_EMAIL" ] || ACME_EMAIL=$value ;;
-        LEDGERSTUDIO_IMAGE) [ -n "$IMAGE" ] || IMAGE=$value ;;
+        LEDGER_IMAGE|LEDGERSTUDIO_IMAGE) [ -n "$IMAGE" ] || IMAGE=$value ;;
       esac
     done < "$DIR/.env"
     EXISTING=1
@@ -132,12 +150,15 @@ load_existing() {
   # An install from before 0.9.16 runs its own Caddy, which has to make way for the shared one.
   OLD_STYLE=0
   if [ -f "$DIR/compose.yml" ] && grep -q '^  caddy:' "$DIR/compose.yml"; then OLD_STYLE=1; fi
+  # The old image name moves to the new one when it follows the newest release. A pinned
+  # version stays as it is: versions before the rename exist only under the old name.
+  if [ "$IMAGE" = "$LEGACY_IMAGE:latest" ]; then IMAGE=$DEFAULT_IMAGE; fi
   [ -n "$IMAGE" ] || IMAGE=$DEFAULT_IMAGE
 }
 
 check_system() {
   step "Checking this server"
-  [ "$(uname -s)" = "Linux" ] || die "LedgerStudio installs on Linux servers."
+  [ "$(uname -s)" = "Linux" ] || die "Ledger installs on Linux servers."
   if [ "$DRY_RUN" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
     die "Run it as root: curl -fsSL https://getstudioapps.com/ledger | sudo bash"
   fi
@@ -166,8 +187,8 @@ check_internet() {
   local problem=""
   if command -v ip >/dev/null 2>&1 && ! ip -4 route show default 2>/dev/null | grep -q .; then
     problem="This server has no public IPv4 address (it has no IPv4 route to the internet).
-LedgerStudio needs one: your domain's A record points to it, and it's how the server downloads
-Docker and LedgerStudio. In your hosting provider's dashboard, make sure the server has a public
+Ledger needs one: your domain's A record points to it, and it's how the server downloads
+Docker and Ledger. In your hosting provider's dashboard, make sure the server has a public
 IPv4 address (some providers offer IPv6-only or private-network-only servers). Then restart the
 server and run the installer again."
   elif command -v curl >/dev/null 2>&1 && ! curl -4 -fsS --max-time 15 -o /dev/null https://get.docker.com 2>/dev/null; then
@@ -177,16 +198,16 @@ connections must be allowed), then run the installer again."
   fi
   [ -z "$problem" ] && return
   # For install/server-test.sh, on a machine whose network allows only what the test needs.
-  if [ "${LEDGERSTUDIO_SKIP_INTERNET_CHECK:-0}" = 1 ]; then warn "(not checked) $problem"; return; fi
+  if [ "${LEDGER_SKIP_INTERNET_CHECK:-${LEDGERSTUDIO_SKIP_INTERNET_CHECK:-0}}" = 1 ]; then warn "(not checked) $problem"; return; fi
   if [ "$DRY_RUN" -eq 1 ]; then warn "(dry run) $problem"; return; fi
   die "$problem"
 }
 
 choose_domain() {
-  step "Your LedgerStudio address"
+  step "Your Ledger address"
   if [ -z "$DOMAIN" ]; then
     if [ "$YES" -eq 1 ] || ! has_tty; then die "Give the address with --domain, e.g. --domain books.yourbusiness.com"; fi
-    say "LedgerStudio needs its own address, like ${bold}books.yourbusiness.com${reset}."
+    say "Ledger needs its own address, like ${bold}books.yourbusiness.com${reset}."
     say "In your domain's DNS settings, add an ${bold}A record${reset} for it pointing to this server's IP address."
     while :; do
       DOMAIN=$(ask "Address" | tr '[:upper:]' '[:lower:]' | sed 's|^https\{0,1\}://||; s|/.*$||')
@@ -217,8 +238,8 @@ install_docker() {
   if [ "$DRY_RUN" -eq 1 ]; then say "${dim}(dry run: would install Docker from get.docker.com)${reset}"; return; fi
   command -v curl >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq curl; }
   say "Installing Docker (a minute or two)..."
-  curl -fsSL https://get.docker.com | sh >/tmp/ledgerstudio-docker-install.log 2>&1 \
-    || die "Installing Docker failed. Details: /tmp/ledgerstudio-docker-install.log"
+  curl -fsSL https://get.docker.com | sh >/tmp/ledger-docker-install.log 2>&1 \
+    || die "Installing Docker failed. Details: /tmp/ledger-docker-install.log"
   systemctl enable --now docker >/dev/null 2>&1 || true
   docker compose version >/dev/null 2>&1 || die "Docker installed, but 'docker compose' isn't available."
   ok "Docker installed"
@@ -307,7 +328,7 @@ MOVING=0; KEPT=""; EDGE_WAS_RUNNING=0
 
 move_off_old_caddy() {
   if [ "$OLD_STYLE" -eq 0 ] || [ "$DRY_RUN" -eq 1 ]; then return 0; fi
-  step "Moving LedgerStudio onto the shared Caddy"
+  step "Moving Ledger onto the shared Caddy"
   KEPT="$DIR/backups/before-shared-caddy-$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$KEPT"
   chmod 700 "$KEPT"
@@ -315,17 +336,17 @@ move_off_old_caddy() {
   for f in compose.yml Caddyfile .env; do
     if [ -f "$DIR/$f" ]; then cp -p "$DIR/$f" "$KEPT/"; fi
   done
-  if (cd "$DIR" && docker compose exec -T app ledgerstudio backup >/dev/null 2>&1); then
+  if (cd "$DIR" && docker compose exec -T app ledgerstudio backup >/dev/null 2>&1); then  # the old image's command
     ok "Backed up the books first"
   else
-    warn "Couldn't back up the books first (is LedgerStudio running?). Carrying on: the books aren't touched."
+    warn "Couldn't back up the books first (is Ledger running?). Carrying on: the books aren't touched."
   fi
   # Stop and remove only the old Caddy. Its certificates stay in its Docker volume.
   if ! (cd "$DIR" && docker compose stop caddy >/dev/null 2>&1 && docker compose rm -f caddy >/dev/null 2>&1); then
-    undo_move "Couldn't stop LedgerStudio's own Caddy."
+    undo_move "Couldn't stop Ledger's own Caddy."
   fi
   MOVING=1
-  ok "Stopped LedgerStudio's own Caddy (the old setup is kept in $KEPT)"
+  ok "Stopped Ledger's own Caddy (the old setup is kept in $KEPT)"
 }
 
 # The old Caddy's certificates go to the shared Caddy, so Let's Encrypt isn't asked again.
@@ -362,7 +383,7 @@ undo_move() {
   done
   rm -f "${DIR:?}/${SITE_NAME:?}.caddy"
   if (cd "$DIR" && docker compose up -d --remove-orphans >/dev/null 2>&1); then
-    die "LedgerStudio is back on its own Caddy, as before. Nothing else was changed."
+    die "Ledger is back on its own Caddy, as before. Nothing else was changed."
   fi
   die "The old setup couldn't be started again. Its files are back in $DIR (copies in $KEPT): run cd $DIR && docker compose up -d"
 }
@@ -372,37 +393,37 @@ undo_move() {
 
 write_env() {
   cat > "$DIR/.env" <<EOF
-# LedgerStudio settings, read by docker compose. Edit, then run: ledgerstudio restart
-LEDGERSTUDIO_DOMAIN=$DOMAIN
+# Ledger settings, read by docker compose. Edit, then run: ledger restart
+LEDGER_DOMAIN=$DOMAIN
 ACME_EMAIL=$ACME_EMAIL
-LEDGERSTUDIO_IMAGE=$IMAGE
+LEDGER_IMAGE=$IMAGE
 EOF
   chmod 600 "$DIR/.env"
 }
 
 write_compose() {
-  cat > "$DIR/compose.yml" <<'EOF'
-# Written by the LedgerStudio installer; re-running it replaces this file.
-# Your settings are in .env; your data is in ./data.
-name: ledgerstudio
+  {
+    printf '# Written by the Ledger installer; re-running it replaces this file.\n'
+    printf '# Your settings are in .env; your data is in ./data.\nname: %s\n' "$PROJECT"
+    cat <<'EOF'
 
 services:
   app:
-    image: ${LEDGERSTUDIO_IMAGE}
+    image: ${LEDGER_IMAGE}
     restart: unless-stopped
     environment:
-      LEDGERSTUDIO_BASE_URL: https://${LEDGERSTUDIO_DOMAIN}
+      LEDGER_BASE_URL: https://${LEDGER_DOMAIN}
       # Requests come only through the server's shared Caddy, which is always at 172.31.250.2.
       # Forwarded client addresses (used to slow down password guessing) are trusted from it only.
-      LEDGERSTUDIO_TRUSTED_PROXIES: "172.31.250.2"
-      LEDGERSTUDIO_BACKUP_DIR: /backups
+      LEDGER_TRUSTED_PROXIES: "172.31.250.2"
+      LEDGER_BACKUP_DIR: /backups
     volumes:
       - ./data:/data
       - ./backups:/backups
     networks:
       default: {}
       studioapps:
-        aliases: [ledgerstudio-app]
+        aliases: [@APP_HOST@]
     logging:
       driver: local
       options:
@@ -413,18 +434,19 @@ networks:
   studioapps:
     external: true
 EOF
+  } | sed "s/@APP_HOST@/$APP_HOST/" > "$DIR/compose.yml"
 }
 
-# LedgerStudio's site in the shared Caddy. The `studio` snippet adds compression, HSTS and
-# an access log (ledgerstudio logs access).
+# Ledger's site in the shared Caddy. The `studio` snippet adds compression, HSTS and
+# an access log (ledger logs access).
 write_site() {
   {
-    printf '# Written by the LedgerStudio installer (%s). Re-running it replaces this file.\n' "$DIR"
+    printf '# Written by the Ledger installer (%s). Re-running it replaces this file.\n' "$DIR"
     printf '%s {\n' "$DOMAIN"
     printf '\timport studio %s\n' "$SITE_NAME"
     printf '\trequest_body {\n\t\tmax_size 25MB\n\t}\n'
     if [ -n "$CADDY_EXTRA" ]; then printf '%s\n' "$CADDY_EXTRA" | sed 's/^/\t/'; fi
-    printf '\treverse_proxy ledgerstudio-app:8080\n'
+    printf '\treverse_proxy %s:8080\n' "$APP_HOST"
     printf '}\n'
   } > "$DIR/$SITE_NAME.caddy"
 }
@@ -433,8 +455,8 @@ add_site() {
   step "Adding https://$DOMAIN to the shared Caddy"
   if [ "$DRY_RUN" -eq 1 ]; then say "${dim}(dry run: would run studioapps site add $SITE_NAME)${reset}"; return; fi
   if ! studioapps site add "$SITE_NAME" --file "$DIR/$SITE_NAME.caddy"; then
-    if [ "$MOVING" -eq 1 ]; then undo_move "The shared Caddy refused LedgerStudio's site (see above)."; fi
-    die "The shared Caddy refused LedgerStudio's site (see above), so nothing changed there. Fix $DIR/$SITE_NAME.caddy and run the installer again."
+    if [ "$MOVING" -eq 1 ]; then undo_move "The shared Caddy refused Ledger's site (see above)."; fi
+    die "The shared Caddy refused Ledger's site (see above), so nothing changed there. Fix $DIR/$SITE_NAME.caddy and run the installer again."
   fi
   # The old Caddy's file has served its purpose; a copy is kept with the old setup.
   rm -f "${DIR:?}/Caddyfile"
@@ -452,38 +474,47 @@ write_files() {
 }
 
 install_command() {
-  local bin=/usr/local/bin/ledgerstudio cron=/etc/cron.daily/ledgerstudio-backup
-  if [ "$DRY_RUN" -eq 1 ]; then bin="$DIR/ledgerstudio"; cron="$DIR/ledgerstudio-backup.cron"; fi
+  local bin=/usr/local/bin/ledger cron=/etc/cron.daily/ledger-backup
+  local old_bin=/usr/local/bin/ledgerstudio old_cron=/etc/cron.daily/ledgerstudio-backup
+  if [ "$DRY_RUN" -eq 1 ]; then
+    bin="$DIR/ledger"; cron="$DIR/ledger-backup.cron"
+    old_bin="$DIR/ledgerstudio"; old_cron="$DIR/ledgerstudio-backup.cron"
+  fi
   write_ctl > "$bin"
   chmod 755 "$bin"
   {
-    printf '#!/bin/sh\n# Nightly LedgerStudio backup (keeping two weeks), then a check that the books balance.\n'
+    printf '#!/bin/sh\n# Nightly Ledger backup (keeping two weeks), then a check that the books balance.\n'
     printf '%s backup --keep 14 --quiet\n' "$bin"
-    printf '%s check >/dev/null 2>&1 || logger -t ledgerstudio "The nightly check found a problem: run ledgerstudio check"\n' "$bin"
+    printf '%s check >/dev/null 2>&1 || logger -t ledger "The nightly check found a problem: run ledger check"\n' "$bin"
   } > "$cron"
   chmod 755 "$cron"
-  ok "Added the 'ledgerstudio' command and a nightly backup"
+  if [ -e "$old_bin" ] || [ -L "$old_bin" ]; then
+    # Set up before the rename: the old command still works, and there's one nightly backup.
+    ln -sf "$bin" "$old_bin"
+    rm -f "$old_cron"
+  fi
+  ok "Added the 'ledger' command and a nightly backup"
 }
 
-# The `ledgerstudio` command installed on the server.
+# The `ledger` command installed on the server.
 write_ctl() {
-  printf '#!/usr/bin/env bash\nLEDGERSTUDIO_DIR=%q\nEDGE_DIR=%q\n' "$DIR" "$EDGE_DIR"
+  printf '#!/usr/bin/env bash\nLEDGER_DIR=%q\nEDGE_DIR=%q\nSITE_NAME=%q\n' "$DIR" "$EDGE_DIR" "$SITE_NAME"
   cat <<'EOF'
-# Manage LedgerStudio. Installed by the LedgerStudio installer.
+# Manage StudioApps Ledger. Installed by the Ledger installer.
 set -euo pipefail
-cd "$LEDGERSTUDIO_DIR"
-compose() { docker compose --project-directory "$LEDGERSTUDIO_DIR" "$@"; }
-domain() { sed -n 's/^LEDGERSTUDIO_DOMAIN=//p' .env; }
+cd "$LEDGER_DIR"
+compose() { docker compose --project-directory "$LEDGER_DIR" "$@"; }
+domain() { sed -n 's/^LEDGER_DOMAIN=//p; s/^LEDGERSTUDIO_DOMAIN=//p' .env | head -n 1; }
 
 usage() {
   cat <<USAGE
-Usage: ledgerstudio COMMAND
+Usage: ledger COMMAND
 
   status                     Is it running? Shows the address, and what the shared Caddy serves.
-  logs [app|caddy|access]    Follow the app's log, the shared Caddy's, or LedgerStudio's
+  logs [app|caddy|access]    Follow the app's log, the shared Caddy's, or Ledger's
                              access log (Ctrl+C to stop).
   update                     Get the latest version and restart. Your data is backed up first.
-  backup [--keep N]          Back up the books and attachments to $LEDGERSTUDIO_DIR/backups.
+  backup [--keep N]          Back up the books and attachments to $LEDGER_DIR/backups.
   restore FILE               Put back a backup of the whole server, or of one set of books
                              (asks first, and keeps what's there now).
   entities                   List the sets of books on this server.
@@ -496,8 +527,8 @@ Usage: ledgerstudio COMMAND
                              Turn off two-factor login for someone who can't get their code
                              (--books: also stop their books requiring it).
   create-api-key NAME BOOKS  Create an API key for one set of books (id or name; scopes: read write).
-  uninstall                  Stop LedgerStudio and take its site off the shared Caddy.
-                             The books and backups are kept in $LEDGERSTUDIO_DIR.
+  uninstall                  Stop Ledger and take its site off the shared Caddy.
+                             The books and backups are kept in $LEDGER_DIR.
   version
 
 The shared Caddy, which other Studio apps on this server also use, has its own command:
@@ -510,31 +541,31 @@ backup() {
   while [ $# -gt 0 ]; do
     case $1 in --keep) args+=(--keep "$2"); shift 2 ;; --quiet) quiet=1; shift ;; *) shift ;; esac
   done
-  file=$(compose exec -T app ledgerstudio backup "${args[@]}")
-  [ "$quiet" -eq 1 ] || echo "Backed up to $LEDGERSTUDIO_DIR/backups/$(basename "$file")"
+  file=$(compose exec -T app ledger backup "${args[@]}")
+  [ "$quiet" -eq 1 ] || echo "Backed up to $LEDGER_DIR/backups/$(basename "$file")"
 }
 
 uninstall() {
   local answer
-  printf 'This stops LedgerStudio and takes https://%s off the shared Caddy.\n' "$(domain)"
-  printf 'Your books and backups stay in %s. Type "uninstall" to continue: ' "$LEDGERSTUDIO_DIR"
+  printf 'This stops Ledger and takes https://%s off the shared Caddy.\n' "$(domain)"
+  printf 'Your books and backups stay in %s. Type "uninstall" to continue: ' "$LEDGER_DIR"
   read -r answer
   [ "$answer" = "uninstall" ] || { echo "Cancelled."; exit 1; }
   backup || true
-  studioapps site remove ledgerstudio || true
+  studioapps site remove "$SITE_NAME" || true
   compose down
-  rm -f /usr/local/bin/ledgerstudio /etc/cron.daily/ledgerstudio-backup
-  echo "LedgerStudio is uninstalled. Its books and backups are still in $LEDGERSTUDIO_DIR;"
+  rm -f /usr/local/bin/ledger /etc/cron.daily/ledger-backup /usr/local/bin/ledgerstudio /etc/cron.daily/ledgerstudio-backup
+  echo "Ledger is uninstalled. Its books and backups are still in $LEDGER_DIR;"
   echo "delete that folder too if you no longer need them."
   echo "The shared Caddy keeps running for any other Studio apps (studioapps sites)."
 }
 
 restore() {
   local file=${1:-} name answer
-  [ -f "$file" ] || { echo "Usage: ledgerstudio restore backups/ledgerstudio-....zip" >&2; exit 1; }
+  [ -f "$file" ] || { echo "Usage: ledger restore backups/ledger-....zip" >&2; exit 1; }
   name=$(basename "$file")
   # The app container sees backups/ as /backups: put the file there if it's elsewhere.
-  if [ "$(cd "$(dirname "$file")" && pwd)" != "$LEDGERSTUDIO_DIR/backups" ]; then
+  if [ "$(cd "$(dirname "$file")" && pwd)" != "$LEDGER_DIR/backups" ]; then
     cp "$file" "backups/$name" && chown 10001:10001 "backups/$name"
   fi
   printf 'Restoring %s.\n' "$name"
@@ -545,7 +576,7 @@ restore() {
   read -r answer
   [ "$answer" = "restore" ] || { echo "Cancelled."; exit 1; }
   compose stop app
-  if compose run --rm --no-deps -T app ledgerstudio restore "/backups/$name" --yes; then
+  if compose run --rm --no-deps -T app ledger restore "/backups/$name" --yes; then
     compose start app
     echo "Open https://$(domain)"
   else
@@ -566,7 +597,7 @@ case ${1:-help} in
   logs)
     case ${2:-app} in
       caddy) docker logs -f --tail 200 studioapps-edge ;;
-      access) tail -n 200 -f "$EDGE_DIR/data/logs/ledgerstudio.log" ;;
+      access) tail -n 200 -f "$EDGE_DIR/data/logs/$SITE_NAME.log" ;;
       *) compose logs -f --tail 200 app ;;
     esac
     ;;
@@ -579,18 +610,18 @@ case ${1:-help} in
     ;;
   backup) shift; backup "$@" ;;
   restore) shift; restore "$@" ;;
-  check) compose exec -T app ledgerstudio check ;;
-  run-repeats) compose exec -T app ledgerstudio run-repeats ;;
-  sample) compose exec -T app ledgerstudio sample --email "${2:?Usage: ledgerstudio sample EMAIL [COUNTRY]}" --country "${3:-AU}" ;;
+  check) compose exec -T app ledger check ;;
+  run-repeats) compose exec -T app ledger run-repeats ;;
+  sample) compose exec -T app ledger sample --email "${2:?Usage: ledger sample EMAIL [COUNTRY]}" --country "${3:-AU}" ;;
   restart) compose restart ;;
   stop) compose stop ;;
   start) compose up -d ;;
-  reset-password) compose exec -T app ledgerstudio reset-password --email "${2:?Usage: ledgerstudio reset-password EMAIL}" ;;
-  two-factor-off) compose exec -T app ledgerstudio two-factor-off --email "${2:?Usage: ledgerstudio two-factor-off EMAIL [--books]}" ${3:+"$3"} ;;
-  create-api-key) compose exec -T app ledgerstudio create-api-key --name "${2:?Usage: ledgerstudio create-api-key NAME [BOOKS]}" --scopes "read write" ${3:+--entity "$3"} ;;
-  entities) compose exec -T app ledgerstudio entities ;;
+  reset-password) compose exec -T app ledger reset-password --email "${2:?Usage: ledger reset-password EMAIL}" ;;
+  two-factor-off) compose exec -T app ledger two-factor-off --email "${2:?Usage: ledger two-factor-off EMAIL [--books]}" ${3:+"$3"} ;;
+  create-api-key) compose exec -T app ledger create-api-key --name "${2:?Usage: ledger create-api-key NAME [BOOKS]}" --scopes "read write" ${3:+--entity "$3"} ;;
+  entities) compose exec -T app ledger entities ;;
   uninstall) uninstall ;;
-  version) compose exec -T app python -c "import ledgerstudio; print(ledgerstudio.__version__)" ;;
+  version) compose exec -T app python -c "import studioapps.ledger as l; print(l.__version__)" ;;
   help|--help|-h) usage ;;
   *) usage; exit 1 ;;
 esac
@@ -600,19 +631,19 @@ EOF
 # ---------------------------------------------------------------------------
 
 start() {
-  step "Starting LedgerStudio"
+  step "Starting Ledger"
   if [ "$DRY_RUN" -eq 1 ]; then say "${dim}(dry run: would run docker compose pull and up)${reset}"; return; fi
   if ! (cd "$DIR" && docker compose pull --quiet --ignore-pull-failures && docker compose up -d --remove-orphans); then
-    if [ "${MOVING:-0}" -eq 1 ]; then undo_move "LedgerStudio didn't start behind the shared Caddy."; fi
+    if [ "${MOVING:-0}" -eq 1 ]; then undo_move "Ledger didn't start behind the shared Caddy."; fi
     die "Starting failed. See: cd $DIR && docker compose logs"
   fi
-  ok "LedgerStudio is running"
+  ok "Ledger is running"
 }
 
 wait_for_https() {
   [ "$DRY_RUN" -eq 1 ] && return
   say "Waiting for the HTTPS certificate (usually under a minute)..."
-  local i tries=${LEDGERSTUDIO_HTTPS_WAIT:-60}  # install/server-test.sh checks for itself
+  local i tries=${LEDGER_HTTPS_WAIT:-${LEDGERSTUDIO_HTTPS_WAIT:-60}}  # install/server-test.sh checks for itself
   for i in $(seq 1 "$tries"); do
     if curl -fsS --max-time 5 "https://$DOMAIN/api/v1/health" >/dev/null 2>&1; then
       ok "Running at https://$DOMAIN"
@@ -621,13 +652,13 @@ wait_for_https() {
     sleep 3
     [ $((i % 10)) -eq 0 ] && say "${dim}still waiting...${reset}"
   done
-  warn "LedgerStudio started, but https://$DOMAIN isn't answering yet."
+  warn "Ledger started, but https://$DOMAIN isn't answering yet."
   say "Check the domain's A record, and that ports 80 and 443 are open in your provider's firewall."
-  say "Then see what the shared Caddy says: ledgerstudio logs caddy"
+  say "Then see what the shared Caddy says: ledger logs caddy"
 }
 
 finish() {
-  printf '\n%sLedgerStudio is installed.%s\n\n' "$bold" "$reset"
+  printf '\n%sLedger is installed.%s\n\n' "$bold" "$reset"
   if [ "$EXISTING" -eq 1 ]; then
     say "  Open ${bold}https://$DOMAIN${reset} and log in as usual."
   else
@@ -635,7 +666,7 @@ finish() {
     say "  the first person to open it becomes the owner."
   fi
   say ""
-  say "  Useful commands:  ledgerstudio status | logs | update | backup"
+  say "  Useful commands:  ledger status | logs | update | backup"
   say "  Your data:        $DIR/data   (backed up nightly to $DIR/backups)"
   say "  The shared Caddy: studioapps sites   (other Studio apps can now join this server)"
   if [ "${MOVING:-0}" -eq 1 ]; then
@@ -650,7 +681,7 @@ finish() {
 main() {
   parse_args "$@"
   load_existing
-  printf '%sLedgerStudio installer%s\n' "$bold" "$reset"
+  printf '%sStudioApps Ledger installer%s\n' "$bold" "$reset"
   check_system
   check_internet
   choose_domain

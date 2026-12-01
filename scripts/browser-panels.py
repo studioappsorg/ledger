@@ -1,7 +1,7 @@
 """The side panels (run after browser-sales.py and browser-bank.py)."""
 import os
 from playwright.sync_api import sync_playwright, expect
-base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledgerstudio-shots/"); os.makedirs(out, exist_ok=True)
+base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledger-shots/"); os.makedirs(out, exist_ok=True)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
     page = b.new_page(viewport={"width": 1920, "height": 1080})

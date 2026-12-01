@@ -68,7 +68,7 @@ function ClosingStock({ status, onDone }: { status: YearEndStatus; onDone: () =>
       <h2>Closing stock</h2>
       <p class="muted small">
         If you sell goods, count and value what's left at the end of the year (usually at what it cost you) and enter
-        the total. LedgerStudio moves the difference between {stock.cost_of_sales_account.name} and{' '}
+        the total. Ledger moves the difference between {stock.cost_of_sales_account.name} and{' '}
         {stock.account.name}, so the year's cost of sales is what you actually used.
       </p>
       {status.help.stock_rule && <p class="small">{status.help.stock_rule}</p>}

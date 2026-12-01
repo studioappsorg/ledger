@@ -1,7 +1,7 @@
 """Year end, the accountant's exports, backups and help (run after browser-bank.py)."""
 import os
 from playwright.sync_api import sync_playwright
-base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledgerstudio-shots/"); os.makedirs(out, exist_ok=True)
+base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledger-shots/"); os.makedirs(out, exist_ok=True)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
     page = b.new_page(viewport={"width": 1280, "height": 900}, accept_downloads=True)
@@ -36,7 +36,7 @@ with sync_playwright() as p:
     page.get_by_role("heading", name="Backups").wait_for()
     with page.expect_download() as download:
         page.get_by_role("link", name="Download a backup now").click()
-    assert download.value.suggested_filename.startswith("ledgerstudio-"), download.value.suggested_filename
+    assert download.value.suggested_filename.startswith("ledger-"), download.value.suggested_filename
     page.get_by_role("heading", name="Backups").scroll_into_view_if_needed()
     page.screenshot(path=out + "y3-settings-backups.png", full_page=True)
 

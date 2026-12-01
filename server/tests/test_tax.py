@@ -12,8 +12,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from ledgerstudio import money, packs
-from ledgerstudio.tax import Component, calculate_with
+from studioapps.ledger import money, packs
+from studioapps.ledger.tax import Component, calculate_with
 
 from .conftest import Headers
 

@@ -32,7 +32,7 @@ export function Users() {
       <p class="crumbs"><Link href="/settings">Settings</Link></p>
       {HUB && (
         <Notice tone="info">
-          People, and what they can do in LedgerStudio, are managed in StudioHub. Their role there applies to every set
+          People, and what they can do in Ledger, are managed in StudioHub. Their role there applies to every set
           of books in this account.
         </Notice>
       )}

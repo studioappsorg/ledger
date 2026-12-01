@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from ledgerstudio import statements
+from studioapps.ledger import statements
 
 from .conftest import Headers
 

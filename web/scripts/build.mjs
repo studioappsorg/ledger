@@ -1,6 +1,6 @@
-// Builds the web app into dist/, which the LedgerStudio server serves.
+// Builds the web app into dist/, which the Ledger server serves.
 //   node scripts/build.mjs           production build (minified)
-//   node scripts/build.mjs --watch   rebuild on change; run `ledgerstudio serve` alongside
+//   node scripts/build.mjs --watch   rebuild on change; run `ledger serve` alongside
 //   --with-parent                    (used by the server's dev watcher) stop when the server stops
 import { build, context } from 'esbuild';
 import { watch as watchFile } from 'node:fs';

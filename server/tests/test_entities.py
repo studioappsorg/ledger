@@ -10,11 +10,11 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from ledgerstudio import backup
-from ledgerstudio.app import create_app
-from ledgerstudio.config import Settings
-from ledgerstudio.db import _migrations, _statements, connect
-from ledgerstudio.entities import entity_ids
+from studioapps.ledger import backup
+from studioapps.ledger.app import create_app
+from studioapps.ledger.config import Settings
+from studioapps.ledger.db import _migrations, _statements, connect
+from studioapps.ledger.entities import entity_ids
 
 from .conftest import OWNER, Headers
 from .test_api import set_up
@@ -220,8 +220,7 @@ def test_entity_backup_download_and_restore(client: TestClient, settings: Settin
     money_in(client, csrf, "110.00")
     response = client.get(f"{V1}/backups/download")
     assert (
-        response.status_code == 200
-        and "ledgerstudio-books-corner-shop" in response.headers["content-disposition"]
+        response.status_code == 200 and "ledger-books-corner-shop" in response.headers["content-disposition"]
     )
     archive = zipfile.ZipFile(io.BytesIO(response.content))
     assert {"manifest.json", "ledgerstudio.db"} <= set(archive.namelist())
@@ -250,7 +249,7 @@ def _make_07_install(settings: Settings) -> None:
         for statement in _statements(script):
             conn.execute(statement)
         conn.execute("INSERT INTO schema_migrations VALUES (?, ?, '2026-11-01')", (version, name))
-    from ledgerstudio.accounts import hash_password
+    from studioapps.ledger.accounts import hash_password
 
     conn.execute(
         "INSERT INTO users (id, email, name, role, password_hash, created_at)"

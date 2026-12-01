@@ -1,10 +1,10 @@
-# LedgerStudio — Product Plan
+# Ledger — Product Plan
 
 Nov 16, 2026 · Gavin
 
 ## Purpose and principles
 
-LedgerStudio is free, self-installable bookkeeping for people who have no accounting system yet: new startups, sole traders, side businesses, clubs and community groups. It is built for Australia and New Zealand first, with a US pack for businesses that sell locally. It is not trying to compete with Xero, MYOB or QuickBooks.
+Ledger is free, self-installable bookkeeping for people who have no accounting system yet: new startups, sole traders, side businesses, clubs and community groups. It is built for Australia and New Zealand first, with a US pack for businesses that sell locally. It is not trying to compete with Xero, MYOB or QuickBooks.
 
 - **Free and open.** MIT licence, no subscription, no feature locked behind a paid tier.
 - **Everything needed, nothing that isn't.** A feature earns its place only if most micro businesses or clubs need it in their first two years.
@@ -114,7 +114,7 @@ All thresholds and rates above need checking against the ATO, IRD and IRS before
 
 ## Architecture
 
-LedgerStudio uses the same stack as MailStudio: an API-first backend, a Preact web app, and SQLite by default with MySQL as an option. Every write goes through one posting engine, so the ledger cannot fall out of balance.
+Ledger uses the same stack as MailStudio: an API-first backend, a Preact web app, and SQLite by default with MySQL as an option. Every write goes through one posting engine, so the ledger cannot fall out of balance.
 
 ```mermaid
 flowchart TD
@@ -229,7 +229,7 @@ Dates are left open.
 
 ## Iteration plan
 
-Eight iterations take LedgerStudio from an empty repository to the first public release, v0.7.0. Each iteration ends with working, tested code merged to main and tagged, using the same version-branch pattern as MailStudio (for example 0.3.0-Dev merged to main and tagged v0.3.0). Each is sized as roughly two weeks of focused solo work; that is an estimate, not a commitment.
+Eight iterations take Ledger from an empty repository to the first public release, v0.7.0. Each iteration ends with working, tested code merged to main and tagged, using the same version-branch pattern as MailStudio (for example 0.3.0-Dev merged to main and tagged v0.3.0). Each is sized as roughly two weeks of focused solo work; that is an estimate, not a commitment.
 
 | # | Version | Goal | Delivers | Done when |
 | --- | --- | --- | --- | --- |
@@ -257,7 +257,7 @@ After v0.7.0, iterations become shorter fix-and-polish cycles driven by real use
 
 **Open questions**
 
-- Decided: the name is LedgerStudio. Still to do: check trademarks and secure the domains.
+- Decided: the name is Ledger. Still to do: check trademarks and secure the domains.
 - Decided: quotes are in version 1.
 - Should a club in version 1 get receipts for tax-deductible donations (AU DGR wording), or leave that to version 2?
 - Decided: VPS install first; the laptop build comes after v1.0.

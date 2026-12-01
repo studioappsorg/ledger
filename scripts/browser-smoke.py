@@ -1,12 +1,12 @@
 """Clicks through the web app on a fresh install and saves screenshots.
 
-    ledgerstudio serve --port 8099   (with an empty LEDGERSTUDIO_DATA_DIR and the built web app)
+    ledger serve --port 8099   (with an empty LEDGER_DATA_DIR and the built web app)
     python scripts/browser-smoke.py  (needs: pip install playwright; uses an installed Chrome)
 """
 import os
 from playwright.sync_api import sync_playwright
 base = os.environ.get("BASE", "http://127.0.0.1:8099")
-out = os.environ.get("OUT", "/tmp/ledgerstudio-shots/")
+out = os.environ.get("OUT", "/tmp/ledger-shots/")
 os.makedirs(out, exist_ok=True)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])

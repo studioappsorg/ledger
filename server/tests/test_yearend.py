@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from ledgerstudio import backup
-from ledgerstudio.cli import main
-from ledgerstudio.config import Settings
+from studioapps.ledger import backup
+from studioapps.ledger.cli import main
+from studioapps.ledger.config import Settings
 
 from .conftest import Headers, first_book
 from .test_api import set_up
@@ -164,7 +164,7 @@ def test_backup_and_restore(client: TestClient, auth: Headers, settings: Setting
     # Retention keeps the newest.
     for _ in range(3):
         backup.create(settings, keep=2)
-    nightly = [p for p in settings.backup_dir.glob("ledgerstudio-*.zip") if "before-restore" not in p.name]
+    nightly = [p for p in settings.backup_dir.glob("ledger-*.zip") if "before-restore" not in p.name]
     assert len(nightly) == 2
 
 
@@ -196,7 +196,7 @@ def test_bad_backups_are_refused(
                 info["migrations"].append(999)
                 data = json.dumps(info).encode()
             out.writestr(name, data)
-    with pytest.raises(backup.BackupError, match="newer LedgerStudio"):
+    with pytest.raises(backup.BackupError, match="newer Ledger"):
         backup.inspect(newer)
 
 

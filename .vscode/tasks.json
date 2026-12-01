@@ -6,7 +6,7 @@
       "label": "setup: if needed",
       "detail": "What F5 does first: makes .venv and installs the packages, only if missing or out of date",
       "type": "shell",
-      "command": "if [ -x .venv/bin/python ]; then .venv/bin/python scripts/dev_setup.py; else for p in python3.14 python3.13 python3.12 /opt/homebrew/bin/python3 python3; do command -v $p >/dev/null && $p -c 'import sys; sys.exit(sys.version_info < (3, 12))' && exec $p scripts/dev_setup.py; done; echo 'Python 3.12 or newer is needed'; exit 1; fi",
+      "command": "if [ -x .venv/bin/python ]; then .venv/bin/python scripts/dev_setup.py; else for p in python3.15 python3.14 python3.13 python3.12 /opt/homebrew/bin/python3 python3; do command -v $p >/dev/null && $p -c 'import sys; sys.exit(sys.version_info < (3, 12))' && exec $p scripts/dev_setup.py; done; echo 'Python 3.12 or newer is needed'; exit 1; fi",
       "windows": {
         "command": "if (Test-Path .venv\\Scripts\\python.exe) { .venv\\Scripts\\python.exe scripts\\dev_setup.py } else { py -3 scripts\\dev_setup.py }"
       },
@@ -32,9 +32,9 @@
       "label": "check: lint, types and tests",
       "detail": "ruff, mypy and pytest: what GitHub runs on every push",
       "type": "shell",
-      "command": "../.venv/bin/ruff check . && ../.venv/bin/ruff format --check . && ../.venv/bin/mypy ledgerstudio && ../.venv/bin/pytest -q",
+      "command": "../.venv/bin/ruff check . && ../.venv/bin/ruff format --check . && ../.venv/bin/mypy && ../.venv/bin/pytest -q",
       "windows": {
-        "command": "..\\.venv\\Scripts\\ruff.exe check .; if ($?) { ..\\.venv\\Scripts\\ruff.exe format --check . }; if ($?) { ..\\.venv\\Scripts\\mypy.exe ledgerstudio }; if ($?) { ..\\.venv\\Scripts\\pytest.exe -q }"
+        "command": "..\\.venv\\Scripts\\ruff.exe check .; if ($?) { ..\\.venv\\Scripts\\ruff.exe format --check . }; if ($?) { ..\\.venv\\Scripts\\mypy.exe }; if ($?) { ..\\.venv\\Scripts\\pytest.exe -q }"
       },
       "options": { "cwd": "${workspaceFolder}/server" },
       "group": { "kind": "test", "isDefault": true },

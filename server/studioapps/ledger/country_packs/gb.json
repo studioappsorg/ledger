@@ -1,0 +1,366 @@
+{
+  "format": "ledgerstudio-pack",
+  "version": 1,
+  "country": "GB",
+  "name": "United Kingdom",
+  "currency": "GBP",
+  "year_end": {
+    "month": 3,
+    "day": 31
+  },
+  "tax": {
+    "name": "VAT",
+    "registration_threshold": "90000.00",
+    "bases": [
+      "accrual",
+      "cash"
+    ],
+    "periods": [
+      "quarterly",
+      "monthly",
+      "annual"
+    ],
+    "default_period": "quarterly",
+    "return": "VAT return",
+    "registered_label": "We're VAT registered",
+    "registered_hint": "Registration is required once taxable turnover passes £90,000 in a rolling 12 months. VAT returns are filed through Making Tax Digital software: Ledger gives you the figures, and bridging software submits them.",
+    "lodge": "Making Tax Digital bridging software (Ledger doesn't submit to HMRC)",
+    "verify": "Check rates, boxes and thresholds against gov.uk (HMRC) before release.",
+    "box_labels": {
+      "1": "VAT due on sales and other outputs",
+      "4": "VAT reclaimed on purchases and other inputs",
+      "6": "Total value of sales and all other outputs, excluding VAT",
+      "7": "Total value of purchases and all other inputs, excluding VAT"
+    }
+  },
+  "components": [
+    {
+      "code": "VAT",
+      "name": "VAT (standard)",
+      "base": "net",
+      "account": "2100",
+      "claimable": true,
+      "rates": [
+        {
+          "from": "2011-01-04",
+          "rate": "20"
+        }
+      ]
+    },
+    {
+      "code": "VAT_RED",
+      "name": "VAT (reduced)",
+      "base": "net",
+      "account": "2100",
+      "claimable": true,
+      "rates": [
+        {
+          "from": "1997-09-01",
+          "rate": "5"
+        }
+      ]
+    }
+  ],
+  "tax_codes": [
+    {
+      "code": "STD",
+      "name": "Standard 20%",
+      "description": "Standard-rated",
+      "components": [
+        "VAT"
+      ],
+      "boxes": {
+        "sales": {
+          "1": "tax",
+          "6": "net"
+        },
+        "purchases": {
+          "4": "tax",
+          "7": "net"
+        }
+      }
+    },
+    {
+      "code": "RED",
+      "name": "Reduced 5%",
+      "description": "Reduced rate, e.g. home energy, children's car seats",
+      "components": [
+        "VAT_RED"
+      ],
+      "boxes": {
+        "sales": {
+          "1": "tax",
+          "6": "net"
+        },
+        "purchases": {
+          "4": "tax",
+          "7": "net"
+        }
+      }
+    },
+    {
+      "code": "ZERO",
+      "name": "Zero-rated",
+      "description": "Zero-rated, e.g. most food, books, children's clothes, exports",
+      "components": [],
+      "boxes": {
+        "sales": {
+          "6": "net"
+        },
+        "purchases": {
+          "7": "net"
+        }
+      }
+    },
+    {
+      "code": "EXEMPT",
+      "name": "Exempt",
+      "description": "Exempt, e.g. insurance, most financial services, some rent",
+      "components": [],
+      "boxes": {
+        "sales": {
+          "6": "net"
+        },
+        "purchases": {
+          "7": "net"
+        }
+      }
+    },
+    {
+      "code": "NT",
+      "name": "Outside the scope",
+      "description": "Outside VAT: wages, loans, owner contributions, transfers",
+      "components": [],
+      "boxes": {
+        "sales": {},
+        "purchases": {}
+      }
+    }
+  ],
+  "accounts": [
+    {
+      "code": "1000",
+      "name": "Bank account",
+      "type": "asset",
+      "bank": true
+    },
+    {
+      "code": "1050",
+      "name": "Cash on hand",
+      "type": "asset",
+      "bank": true
+    },
+    {
+      "code": "1100",
+      "name": "Accounts receivable",
+      "type": "asset"
+    },
+    {
+      "code": "1200",
+      "name": "Stock on hand",
+      "type": "asset"
+    },
+    {
+      "code": "1500",
+      "name": "Equipment",
+      "type": "asset",
+      "tax_code": "STD"
+    },
+    {
+      "code": "2000",
+      "name": "Accounts payable",
+      "type": "liability"
+    },
+    {
+      "code": "2100",
+      "name": "VAT",
+      "type": "liability"
+    },
+    {
+      "code": "2300",
+      "name": "Loans",
+      "type": "liability"
+    },
+    {
+      "code": "3000",
+      "name": "Owner's capital",
+      "type": "equity"
+    },
+    {
+      "code": "3100",
+      "name": "Owner's drawings",
+      "type": "equity"
+    },
+    {
+      "code": "3200",
+      "name": "Retained earnings",
+      "type": "equity"
+    },
+    {
+      "code": "4000",
+      "name": "Sales",
+      "type": "income",
+      "tax_code": "STD"
+    },
+    {
+      "code": "4100",
+      "name": "Services income",
+      "type": "income",
+      "tax_code": "STD"
+    },
+    {
+      "code": "4200",
+      "name": "Interest income",
+      "type": "income",
+      "tax_code": "EXEMPT"
+    },
+    {
+      "code": "4300",
+      "name": "Other income",
+      "type": "income",
+      "tax_code": "STD"
+    },
+    {
+      "code": "5000",
+      "name": "Cost of goods sold",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6000",
+      "name": "Advertising",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6050",
+      "name": "Bank fees",
+      "type": "expense",
+      "tax_code": "EXEMPT"
+    },
+    {
+      "code": "6100",
+      "name": "Computer and software",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6150",
+      "name": "Insurance",
+      "type": "expense",
+      "tax_code": "EXEMPT"
+    },
+    {
+      "code": "6200",
+      "name": "Motor vehicle",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6250",
+      "name": "Office supplies",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6300",
+      "name": "Rent",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6350",
+      "name": "Repairs and maintenance",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6400",
+      "name": "Subscriptions",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6450",
+      "name": "Telephone and internet",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6500",
+      "name": "Travel",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6550",
+      "name": "Utilities",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6600",
+      "name": "Accounting and legal",
+      "type": "expense",
+      "tax_code": "STD"
+    },
+    {
+      "code": "6650",
+      "name": "Contractors",
+      "type": "expense",
+      "tax_code": "STD"
+    }
+  ],
+  "club_accounts": [
+    {
+      "code": "4400",
+      "name": "Membership fees",
+      "type": "income",
+      "tax_code": "STD"
+    },
+    {
+      "code": "4500",
+      "name": "Donations",
+      "type": "income",
+      "tax_code": "EXEMPT"
+    },
+    {
+      "code": "4600",
+      "name": "Fundraising",
+      "type": "income",
+      "tax_code": "STD"
+    },
+    {
+      "code": "4700",
+      "name": "Grants",
+      "type": "income",
+      "tax_code": "EXEMPT"
+    }
+  ],
+  "club_renames": {
+    "3000": "Accumulated funds",
+    "3200": "Retained surplus",
+    "4000": "Sales and canteen"
+  },
+  "roles": {
+    "receivable": "1100",
+    "payable": "2000",
+    "retained_earnings": "3200",
+    "stock": "1200",
+    "cost_of_sales": "5000"
+  },
+  "documents": {
+    "registered": "VAT Invoice",
+    "unregistered": "Invoice",
+    "number_label": "VAT number",
+    "credit": "Credit Note",
+    "quote": "Quote",
+    "statement": "Statement"
+  },
+  "year_end_help": {
+    "stock_rule": "If you use the cash basis, which most sole traders now do, you claim stock when you pay for it and don't make a closing stock adjustment, so you can skip this step. If you use traditional (accruals) accounting, count your stock at the year end, value it at the lower of cost and what you could sell it for, and enter the total here.",
+    "source": "https://www.gov.uk/simpler-income-tax-cash-basis",
+    "source_label": "GOV.UK: cash basis",
+    "lock": "Lock the year once your accountant has finished with it, or once the return is filed. Nobody can then add, change or void anything dated in it, which keeps the figures you reported safe. The owner can move the lock date back if something genuinely needs fixing."
+  }
+}

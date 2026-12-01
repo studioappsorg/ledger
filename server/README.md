@@ -1,4 +1,4 @@
-# LedgerStudio server
+# Ledger server
 
 The API. Python 3.12+, FastAPI and SQLite, built the same way as MailStudio.
 
@@ -9,11 +9,11 @@ cd server
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 
-ledgerstudio create-api-key --name "local dev"
-ledgerstudio serve            # http://127.0.0.1:8080/api/docs
+ledger create-api-key --name "local dev"
+ledger serve            # http://127.0.0.1:8080/api/docs
 ```
 
-Data lives in `./data` (set `LEDGERSTUDIO_DATA_DIR` to change it):
+Data lives in `./data` (set `LEDGER_DATA_DIR` to change it):
 
 ```
 data/
@@ -51,34 +51,34 @@ its books move to `data/books/<new id>/` and its logins, roles and API keys carr
 install from before accounts (0.8 to 0.9.13) becomes one account on its first start: the
 owners of its books own it, everyone else is a member, and the books move into its folder.
 
-`ledgerstudio backup` backs up the whole install while the app runs; `ledgerstudio restore
+`ledger backup` backs up the whole install while the app runs; `ledger restore
 FILE` puts back either a whole-install backup or one entity's.
 
 ### Environment
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `LEDGERSTUDIO_DATA_DIR` | `./data` | Database, attachments and backups |
-| `LEDGERSTUDIO_BASE_URL` | `http://localhost:8080` | The install's public address, used in emailed links (left at the default, links use the address the request came to) |
-| `LEDGERSTUDIO_TRUSTED_PROXIES` | `127.0.0.1` | Proxies whose `X-Forwarded-For` is trusted |
-| `LEDGERSTUDIO_WEB_DIR` | `../web/dist` | The built web app, served at `/` (from 0.4) |
-| `LEDGERSTUDIO_BACKUP_DIR` | `$LEDGERSTUDIO_DATA_DIR/backups` | Where backups go |
-| `LEDGERSTUDIO_SCHEDULER` | `on` | `off` stops the hourly job that makes repeating invoices and bills (tests use it) |
-| `LEDGERSTUDIO_WEB_WATCH` | off | Development: `1` makes `serve` build the web app and rebuild it on every save |
+| `LEDGER_DATA_DIR` | `./data` | Database, attachments and backups |
+| `LEDGER_BASE_URL` | `http://localhost:8080` | The install's public address, used in emailed links (left at the default, links use the address the request came to) |
+| `LEDGER_TRUSTED_PROXIES` | `127.0.0.1` | Proxies whose `X-Forwarded-For` is trusted |
+| `LEDGER_WEB_DIR` | `../web/dist` | The built web app, served at `/` (from 0.4) |
+| `LEDGER_BACKUP_DIR` | `$LEDGER_DATA_DIR/backups` | Where backups go |
+| `LEDGER_SCHEDULER` | `on` | `off` stops the hourly job that makes repeating invoices and bills (tests use it) |
+| `LEDGER_WEB_WATCH` | off | Development: `1` makes `serve` build the web app and rebuild it on every save |
 
 ### Commands
 
 | Command | Does |
 | --- | --- |
-| `ledgerstudio serve` | Run the API (applies migrations) |
-| `ledgerstudio migrate` | Apply database migrations |
-| `ledgerstudio backup [PATH] [--keep N] [--quiet]` | Back up the whole install (logins, every entity's books and attachments) to one zip while the app runs; `--keep` deletes all but the newest N |
-| `ledgerstudio restore FILE [--yes] [--owner EMAIL]` | With the app stopped: check a backup (it must open, balance, and not be from a newer version), save what's there, then restore it. A whole-install backup replaces everything; one entity's backup (from Settings, a deleted entity's final backup, or a 0.7 backup) replaces that entity or comes back alongside the others, owned by its old owners, else `--owner`, else the first login |
-| `ledgerstudio check` | Re-check every entity's books; exits 1 if anything is wrong (for a nightly job). The result shows in Settings |
-| `ledgerstudio entities` | List the entities, with their owners |
-| `ledgerstudio create-api-key --name NAME [--scopes "read write"] [--entity ID or NAME]` | Create an API key for one entity (`--entity` is needed when there's more than one) |
-| `ledgerstudio list-api-keys` / `revoke-api-key ID` | Manage keys |
-| `ledgerstudio reset-password --email EMAIL` | Give a locked-out user a new password |
+| `ledger serve` | Run the API (applies migrations) |
+| `ledger migrate` | Apply database migrations |
+| `ledger backup [PATH] [--keep N] [--quiet]` | Back up the whole install (logins, every entity's books and attachments) to one zip while the app runs; `--keep` deletes all but the newest N |
+| `ledger restore FILE [--yes] [--owner EMAIL]` | With the app stopped: check a backup (it must open, balance, and not be from a newer version), save what's there, then restore it. A whole-install backup replaces everything; one entity's backup (from Settings, a deleted entity's final backup, or a 0.7 backup) replaces that entity or comes back alongside the others, owned by its old owners, else `--owner`, else the first login |
+| `ledger check` | Re-check every entity's books; exits 1 if anything is wrong (for a nightly job). The result shows in Settings |
+| `ledger entities` | List the entities, with their owners |
+| `ledger create-api-key --name NAME [--scopes "read write"] [--entity ID or NAME]` | Create an API key for one entity (`--entity` is needed when there's more than one) |
+| `ledger list-api-keys` / `revoke-api-key ID` | Manage keys |
+| `ledger reset-password --email EMAIL` | Give a locked-out user a new password |
 
 ## The API
 

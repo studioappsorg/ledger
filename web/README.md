@@ -1,4 +1,4 @@
-# LedgerStudio web app
+# Ledger web app
 
 Preact and TypeScript, bundled with esbuild into `dist/`, which the server serves at `/`.
 Built the same way as MailStudio's.
@@ -6,11 +6,11 @@ Built the same way as MailStudio's.
 ```sh
 cd web
 npm ci
-npm run build        # or: npm run dev   (rebuilds on change; run `ledgerstudio serve` alongside)
+npm run build        # or: npm run dev   (rebuilds on change; run `ledger serve` alongside)
 npm run typecheck
 ```
 
-Point the server at the build with `LEDGERSTUDIO_WEB_DIR=../web/dist` (the default in a
+Point the server at the build with `LEDGER_WEB_DIR=../web/dist` (the default in a
 source checkout). The Docker image builds and includes it.
 
 ## Screens

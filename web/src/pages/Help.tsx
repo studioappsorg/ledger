@@ -75,13 +75,13 @@ export function Help() {
             suggested match, pay an invoice or bill from it, record it as {words.moneyIn.toLowerCase()} or{' '}
             {words.moneyOut.toLowerCase()}, or ignore it. A rule records lines that repeat, like bank fees.
           </p>
-          <p>When every line is dealt with, the bank account in LedgerStudio agrees with the bank.</p>
+          <p>When every line is dealt with, the bank account in Ledger agrees with the bank.</p>
         </Topic>
         {org.tax.registered && (
           <Topic title={`Doing the ${words.tax} return`}>
             <p>
               Open <Link href="/reports/tax">Reports → {words.tax} worksheet</Link> for the period. It shows the figure for
-              each box on the return, on your {org.tax.basis} basis. Enter them in {lodge}: LedgerStudio doesn't lodge
+              each box on the return, on your {org.tax.basis} basis. Enter them in {lodge}: Ledger doesn't lodge
               returns. Then lock the period in Settings, so the figures you reported can't change.
             </p>
           </Topic>
@@ -131,7 +131,7 @@ export function Help() {
           <p>
             Turn it on in <Link href="/account">your account</Link>: after your password, a 6-digit code is emailed to
             you. The owner can require it for everyone in Settings → Logins. Locked out? Someone with access to the
-            server can run <code>ledgerstudio two-factor-off you@…</code>.
+            server can run <code>ledger two-factor-off you@…</code>.
           </p>
         </Topic>
         <Topic title="Inviting people and signing up">

@@ -1,4 +1,4 @@
-# Running LedgerStudio in VS Code
+# Running Ledger in VS Code
 
 One button runs everything: setup when it's needed, the server, the web app build (rebuilt
 every time you save) and the browser.
@@ -14,9 +14,9 @@ every time you save) and the browser.
 
 ## Run it
 
-1. Open the `LedgerStudio` folder in VS Code (File > Open Folder). Open the folder that has
+1. Open the `Ledger` folder in VS Code (File > Open Folder). Open the folder that has
    `.vscode`, `scripts`, `server` and `web` in it, not one of those inside it.
-2. Open **Run and Debug** (⇧⌘D), pick **LedgerStudio** from the list at the top, and press
+2. Open **Run and Debug** (⇧⌘D), pick **Ledger** from the list at the top, and press
    ▶ (or F5).
 3. Your browser opens at http://localhost:8090. The first visit asks you to set up the
    first login, which becomes the administrator.
@@ -51,17 +51,17 @@ node scripts/dev.mjs        # Ctrl+C stops it
 
 | Launch | What it does |
 | --- | --- |
-| **LedgerStudio** | The whole app on port 8090, with your books in `data`. Sets things up first if needed. |
-| **LedgerStudio (fresh install in data-fresh)** | A second copy on port 8091 with its own `data-fresh` folder, for trying first-run setup without touching your books. |
+| **Ledger** | The whole app on port 8090, with your books in `data`. Sets things up first if needed. |
+| **Ledger (fresh install in data-fresh)** | A second copy on port 8091 with its own `data-fresh` folder, for trying first-run setup without touching your books. |
 | **Server (Python breakpoints)** | The app under the Python debugger, so breakpoints in `server/` work. Use it once the first F5 has made `.venv`. |
 | **Tests: all** | Every server test; failures stop in the debugger. |
 | **Tests: this file** | Just the test file open in the editor. |
 
-Port 8090 lets LedgerStudio run alongside MailStudio (8080), AstrologyStudio (8100) and
-BookingStudio (8120). To use another port for F5, set `LEDGERSTUDIO_PORT` before starting
+Port 8090 lets Ledger run alongside MailStudio (8080), AstrologyStudio (8100) and
+BookingStudio (8120). To use another port for F5, set `LEDGER_PORT` before starting
 VS Code. For the Python-breakpoints launch, edit `8090` in `.vscode/launch.json`.
 
-For breakpoints: click left of a line number in any file under `server/ledgerstudio`, start
+For breakpoints: click left of a line number in any file under `server/studioapps/ledger`, start
 **Server (Python breakpoints)**, then do the thing in the browser that runs that line.
 
 The Testing panel (the flask on the left) also finds and runs the tests once `.venv`
@@ -82,10 +82,10 @@ Terminal > Run Task... None of these are needed to run the app.
 
 | What you see | What to do |
 | --- | --- |
-| *Debug Stopped* with *Open 'launch.json'* | A Server or Tests launch is selected and `.venv` doesn't exist yet. Pick **LedgerStudio** for the first run. |
-| The list has no **LedgerStudio** entry | VS Code has an old copy of the folder open. On a Mac, unzipping next to an existing folder makes `LedgerStudio 2`. Open the right one. |
+| *Debug Stopped* with *Open 'launch.json'* | A Server or Tests launch is selected and `.venv` doesn't exist yet. Pick **Ledger** for the first run. |
+| The list has no **Ledger** entry | VS Code has an old copy of the folder open. On a Mac, unzipping next to an existing folder makes `Ledger 2`. Open the right one. |
 | *needs Python 3.12 or newer* | Install it as above, then quit and reopen VS Code. |
 | *npm isn't on the PATH* | Install Node.js, then quit and reopen VS Code so it sees it. |
-| *address already in use* | Another copy is still running on 8090. Stop it, or set `LEDGERSTUDIO_PORT`. |
+| *address already in use* | Another copy is still running on 8090. Stop it, or set `LEDGER_PORT`. |
 | The page is blank or old | Look for a `[web]` error in the Debug Console; it says which line is wrong. Then refresh with ⇧⌘R. |
 | Something odd after pulling changes | Delete `.venv` and `web/node_modules`, then press F5. It sets up from scratch. |

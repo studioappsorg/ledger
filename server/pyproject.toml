@@ -1,6 +1,6 @@
 [project]
-name = "ledgerstudio"
-version = "0.9.18"
+name = "studioapps-ledger"
+version = "0.10.0"
 description = "Free, self-hosted bookkeeping for people starting out"
 readme = "README.md"
 license = "MIT"
@@ -20,17 +20,20 @@ dependencies = [
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
 
 [project.scripts]
-ledgerstudio = "ledgerstudio.cli:main"
+ledger = "studioapps.ledger.cli:main"
+# The command's name before the rename: existing installs' `ledgerstudio` scripts call it.
+ledgerstudio = "studioapps.ledger.cli:main"
 
 [build-system]
 requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["ledgerstudio*"]
+include = ["studioapps.ledger*"]
+namespaces = true  # studioapps is shared by every StudioApps app: never add studioapps/__init__.py
 
 [tool.setuptools.package-data]
-ledgerstudio = ["migrations/*.sql", "migrations_main/*.sql", "country_packs/*.json"]
+"studioapps.ledger" = ["migrations/*.sql", "migrations_main/*.sql", "country_packs/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -45,10 +48,11 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-packages = ["ledgerstudio"]
+packages = ["studioapps.ledger"]
+explicit_package_bases = true
 
 [tool.ruff.lint.per-file-ignores]
 # Long SQL strings and test data read better unwrapped.
-"ledgerstudio/api/bank.py" = ["E501"]
-"ledgerstudio/reports.py" = ["E501"]
+"studioapps/ledger/api/bank.py" = ["E501"]
+"studioapps/ledger/reports.py" = ["E501"]
 "tests/*" = ["E501"]

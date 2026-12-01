@@ -224,7 +224,7 @@ export function Welcome({ onDone, initialName = '' }: { onDone: () => Promise<vo
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-/** The last day of a month. February is 29, which LedgerStudio reads as "the end of February". */
+/** The last day of a month. February is 29, which Ledger reads as "the end of February". */
 function lastDay(month: number): number {
   return new Date(Date.UTC(2000, month, 0)).getUTCDate();
 }

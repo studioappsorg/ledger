@@ -84,7 +84,7 @@ function TwoFactorCard() {
     <section class="card form-card">
       <h2>Two-factor login</h2>
       <p class="muted small">
-        After your password, LedgerStudio emails a 6-digit code to {session.user.email}. Someone who learns your
+        After your password, Ledger emails a 6-digit code to {session.user.email}. Someone who learns your
         password still can't get in without your email.
       </p>
       {error && <Notice tone="error">{error}</Notice>}

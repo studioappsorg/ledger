@@ -90,7 +90,7 @@ export function RepeatingList({ kind }: { kind: 'invoice' | 'bill' }) {
               <EmptyState title={`No repeating ${kind}s`}>
                 <p class="muted">
                   For rent, retainers, subscriptions or fees: open an {kind} that's the same each time and choose{' '}
-                  <strong>Repeat…</strong>. LedgerStudio then makes one on each date.
+                  <strong>Repeat…</strong>. Ledger then makes one on each date.
                 </p>
               </EmptyState>
             );

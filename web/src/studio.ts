@@ -1,6 +1,6 @@
 /**
- * Behind StudioHub the server serves LedgerStudio under a base path (e.g. /ledger) and says so
- * in `window.__STUDIO__`. On its own, LedgerStudio is at the root and this is empty.
+ * Behind StudioHub the server serves Ledger under a base path (e.g. /ledger) and says so
+ * in `window.__STUDIO__`. On its own, Ledger is at the root and this is empty.
  */
 
 interface StudioInfo {

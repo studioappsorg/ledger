@@ -1,5 +1,5 @@
 /**
- * Talking to the LedgerStudio API from the browser.
+ * Talking to the Ledger API from the browser.
  *
  * The session cookie travels automatically. Every change also carries the
  * session's CSRF token, which the server checks so other websites can't act

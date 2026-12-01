@@ -199,7 +199,7 @@ def test_unregistered_invoice_is_plain_invoice(client: TestClient, auth: Headers
     customer = books(client, auth, registered=False)
     draft = client.post("/api/v1/invoices", json=invoice_body(customer["id"]), headers=auth).json()
     assert draft["tax"] == "0.00" and all(line["tax_code"] is None for line in draft["lines"])
-    from ledgerstudio import pdf as pdf_module
+    from studioapps.ledger import pdf as pdf_module
 
     assert pdf_module.title is not None
     approved = client.post(f"/api/v1/invoices/{draft['id']}/approve", headers=auth).json()

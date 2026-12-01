@@ -4,10 +4,10 @@ from collections.abc import Callable
 
 from fastapi.testclient import TestClient
 
-from ledgerstudio.accounts import create_user
-from ledgerstudio.config import Settings
-from ledgerstudio.db import connect, transaction
-from ledgerstudio.entities import entity_ids
+from studioapps.ledger.accounts import create_user
+from studioapps.ledger.config import Settings
+from studioapps.ledger.db import connect, transaction
+from studioapps.ledger.entities import entity_ids
 
 from .conftest import OWNER, Headers, entry
 
@@ -23,7 +23,7 @@ def set_up(client: TestClient) -> Headers:
 def test_health_and_docs(client: TestClient) -> None:
     assert client.get("/api/v1/health").json()["status"] == "ok"
     assert client.get("/api/v1/openapi.json").status_code == 200
-    assert "LedgerStudio" in client.get("/").text
+    assert "Ledger" in client.get("/").text
 
 
 def test_api_needs_a_key(client: TestClient) -> None:

@@ -127,8 +127,8 @@ def test_club_year_reports(client: TestClient, auth: Headers) -> None:
 
 
 def test_year_start_handles_odd_year_ends(client: TestClient, auth: Headers) -> None:
-    from ledgerstudio import reports
-    from ledgerstudio.db import connect
+    from studioapps.ledger import reports
+    from studioapps.ledger.db import connect
 
     # Day 29 of February means the last day of February.
     client.patch("/api/v1/organisation", json={"year_end": {"month": 2, "day": 29}}, headers=auth)

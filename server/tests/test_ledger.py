@@ -6,9 +6,9 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from ledgerstudio import money
-from ledgerstudio.config import Settings
-from ledgerstudio.db import connect
+from studioapps.ledger import money
+from studioapps.ledger.config import Settings
+from studioapps.ledger.db import connect
 
 from .conftest import CHART, Headers, entry, first_book
 

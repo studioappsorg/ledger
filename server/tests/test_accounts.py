@@ -6,10 +6,10 @@ import shutil
 
 from fastapi.testclient import TestClient
 
-from ledgerstudio import tenancy
-from ledgerstudio.config import Settings
-from ledgerstudio.db import connect, migrate, transaction
-from ledgerstudio.entities import entity_ids
+from studioapps.ledger import tenancy
+from studioapps.ledger.config import Settings
+from studioapps.ledger.db import connect, migrate, transaction
+from studioapps.ledger.entities import entity_ids
 
 from .test_entities import books, call, login, money_in, set_up
 

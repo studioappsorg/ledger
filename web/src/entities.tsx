@@ -173,7 +173,7 @@ function DeleteEntity({ entity, onCancel }: { entity: EntitySummary; onCancel: (
       <Notice tone="error">
         <strong>Deleting {entity.name} is permanent.</strong> Every transaction, invoice, bill, contact, report and
         attached file in these books is deleted, and everyone loses access to them. This can't be undone in
-        LedgerStudio.
+        Ledger.
         {entity.entries > 0 && ` These books have ${entity.entries} ${entity.entries === 1 ? 'entry' : 'entries'}.`}
       </Notice>
       <p class="muted small">

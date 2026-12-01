@@ -40,12 +40,12 @@ def run(cmd: list[str], cwd: Path) -> None:
 
 def python_env() -> None:
     if sys.version_info < (3, 12):  # noqa: UP036 (run by whatever python3 the Mac has)
-        say(f"LedgerStudio needs Python 3.12 or newer; this is {sys.version.split()[0]}.")
+        say(f"Ledger needs Python 3.12 or newer; this is {sys.version.split()[0]}.")
         sys.exit(1)
     if not VENV_PYTHON.exists():
         say("making .venv (first run only) …")
         run([sys.executable, "-m", "venv", str(VENV)], ROOT)
-    stamp = VENV / ".ledgerstudio-installed"
+    stamp = VENV / ".ledger-installed"
     want = digest(ROOT / "server" / "pyproject.toml")
     if stamp.exists() and stamp.read_text().strip() == want:
         return
@@ -61,7 +61,7 @@ def web_app() -> None:
         say("Node.js 20 or newer is needed for the web app, and npm isn't on the PATH.")
         say("Install it from nodejs.org (or brew install node), then restart VS Code.")
         sys.exit(1)
-    stamp = WEB / "node_modules" / ".ledgerstudio-installed"
+    stamp = WEB / "node_modules" / ".ledger-installed"
     want = digest(WEB / "package-lock.json")
     if not (stamp.exists() and stamp.read_text().strip() == want):
         say("installing the web packages …")

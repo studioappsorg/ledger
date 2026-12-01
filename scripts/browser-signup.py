@@ -10,7 +10,7 @@ import re
 import socket
 import threading
 from playwright.sync_api import sync_playwright
-base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledgerstudio-shots/"); os.makedirs(out, exist_ok=True)
+base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledger-shots/"); os.makedirs(out, exist_ok=True)
 PASSWORD = "correct horse battery"
 mail: list[email.message.EmailMessage] = []
 
@@ -78,13 +78,13 @@ with sync_playwright() as p:
     card.get_by_label("Server", exact=True).fill("127.0.0.1"); card.get_by_label("Port", exact=True).fill("2526")
     card.get_by_label("Security").select_option("none")
     card.get_by_label("Send from (email)").fill("hello@install.example")
-    card.get_by_label("Send from (name)").fill("LedgerStudio")
+    card.get_by_label("Send from (name)").fill("Ledger")
     card.get_by_role("button", name="Save").click()
     card.get_by_text("Saved.").wait_for()
     card.get_by_label("Send a test to").fill("gavin@example.com")
     card.get_by_role("button", name="Send test").click()
     card.get_by_text("Test email sent").wait_for()
-    assert wait_mail(page, 1)["Subject"] == "LedgerStudio test email"
+    assert wait_mail(page, 1)["Subject"] == "Ledger test email"
 
     signup_card = page.locator("form", has=page.get_by_role("heading", name="Sign-up"))
     signup_card.get_by_label("Sign-up").select_option("open")

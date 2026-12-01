@@ -8,8 +8,8 @@ from email.message import EmailMessage
 import pytest
 from fastapi.testclient import TestClient
 
-from ledgerstudio.cli import main
-from ledgerstudio.config import Settings
+from studioapps.ledger.cli import main
+from studioapps.ledger.config import Settings
 
 from .conftest import OWNER
 from .test_entities import V1, books, call, login
