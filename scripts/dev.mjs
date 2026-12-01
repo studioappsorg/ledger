@@ -24,8 +24,8 @@ const port = process.env.LEDGER_PORT || '8090';
 // versioned names and Homebrew's too.
 function findPython() {
   const candidates = windows
-    ? [['py', '-3.14'], ['py', '-3.13'], ['py', '-3.12'], ['py', '-3'], ['python']]
-    : ['python3.14', 'python3.13', 'python3.12', '/opt/homebrew/bin/python3', '/usr/local/bin/python3', 'python3']
+    ? [['py', '-3.15'], ['py', '-3.14'], ['py', '-3.13'], ['py', '-3.12'], ['py', '-3'], ['python']]
+    : ['python3.15', 'python3.14', 'python3.13', 'python3.12', '/opt/homebrew/bin/python3', '/usr/local/bin/python3', 'python3']
         .map((c) => [c]);
   for (const [cmd, ...pre] of candidates) {
     const r = spawnSync(cmd, [...pre, '-c', 'import sys; print(sys.version_info >= (3, 12))'], { encoding: 'utf8' });
@@ -39,7 +39,7 @@ const python = existsSync(venvPython) ? [venvPython] : findPython();
 if (!python) {
   console.error('Ledger needs Python 3.12 or newer, and none was found.\n'
     + (windows ? 'Install it from python.org, ticking "Add python.exe to PATH".'
-               : 'Install it from python.org or with Homebrew (brew install python@3.13).')
+               : 'Install it from python.org or with Homebrew (brew install python).')
     + '\nThen restart VS Code and press F5 again.');
   process.exit(1);
 }
