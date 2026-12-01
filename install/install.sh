@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ledger installer: https://github.com/studioappsorg/ledger_studio
+# Ledger installer: https://github.com/studioappsorg/ledger
 #
 #   curl -fsSL https://getstudioapps.com/ledger | sudo bash
 #

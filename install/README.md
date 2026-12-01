@@ -116,7 +116,7 @@ package public: GitHub → Packages → ledger → Package settings → Change v
 
 The installer's public address is `https://getstudioapps.com/ledger`. It's a redirect, so
 nothing has to be hosted there: point it at
-`https://github.com/studioappsorg/ledger_studio/releases/latest/download/install.sh` (a 302, so it
+`https://github.com/studioappsorg/ledger/releases/latest/download/install.sh` (a 302, so it
 always follows the latest release). `curl -L` follows redirects, which is why the command
 uses `-fsSL`. `getapps.studio/ledger` can redirect to the same place.
 
