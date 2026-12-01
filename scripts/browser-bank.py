@@ -1,7 +1,7 @@
 """Imports a statement on the Bank screen, records a line, and opens each report (run after browser-bills.py)."""
 import os
 from playwright.sync_api import sync_playwright
-base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledgerstudio-shots/"); os.makedirs(out, exist_ok=True)
+base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledger-shots/"); os.makedirs(out, exist_ok=True)
 CSV = b"Date,Description,Amount\n16/11/2026,TAP REPAIR,165.00\n16/11/2026,SMITH J,500.00\n17/11/2026,MERCHANT FEE,-2.40\n"
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])

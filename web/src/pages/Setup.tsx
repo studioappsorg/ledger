@@ -17,7 +17,7 @@ export function Setup({ onDone }: { onDone: (session: Session) => void }) {
     <main class="auth">
       <form class="card auth__card" onSubmit={onSubmit}>
         <Brand />
-        <h1>Welcome to LedgerStudio</h1>
+        <h1>Welcome to StudioApps Ledger</h1>
         <p class="muted">Create your login. Next you'll answer a few questions about your business or club.</p>
         {error && <Notice tone="error">{error}</Notice>}
         <Field label="Your name" value={name} onValue={setName} autoComplete="name" required />

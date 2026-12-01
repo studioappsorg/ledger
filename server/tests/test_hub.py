@@ -1,4 +1,4 @@
-"""Behind StudioHub: its accounts and people are LedgerStudio's, sign-in comes from the
+"""Behind StudioHub: its accounts and people are Ledger's, sign-in comes from the
 gateway, each account's books are in the hub's account folder, each request sees only its
 own account, and the hub's calls are signed."""
 
@@ -16,12 +16,12 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi.testclient import TestClient
 
-from ledgerstudio import hub
-from ledgerstudio.accounts import hash_password
-from ledgerstudio.app import create_app
-from ledgerstudio.auth import create_key, parse_scopes
-from ledgerstudio.config import HUB_ACCOUNT_NAMES, Settings
-from ledgerstudio.db import connect, transaction
+from studioapps.ledger import hub
+from studioapps.ledger.accounts import hash_password
+from studioapps.ledger.app import create_app
+from studioapps.ledger.auth import create_key, parse_scopes
+from studioapps.ledger.config import HUB_ACCOUNT_NAMES, Settings
+from studioapps.ledger.db import connect, transaction
 
 KEY = Ed25519PrivateKey.generate()
 KID = "kid_test"
@@ -144,13 +144,13 @@ def test_only_the_gateway_gets_in(behind: Settings) -> None:
     with TestClient(create_app(behind), client=("172.31.250.9", 4000)) as other:
         response = other.get(f"{BASE}/auth/status", headers=person())
         assert response.status_code == 403
-        assert response.json()["title"] == "Open LedgerStudio from StudioHub"
+        assert response.json()["title"] == "Open Ledger from StudioHub"
         # The hub's own calls come over the internal network, with its signature instead.
         assert other.get("/_studio/health").json() == {"status": "ok", "version": hub.__version__}
         assert other.get("/_studio/manifest").json()["slug"] == "ledger"
 
 
-def test_the_manifest_offers_ledgerstudios_roles(client: TestClient) -> None:
+def test_the_manifest_offers_ledgers_roles(client: TestClient) -> None:
     manifest = client.get("/_studio/manifest").json()
     assert [r["id"] for r in manifest["roles"]] == ["owner", "bookkeeper", "accountant"]
     assert manifest["default_role"] == "bookkeeper"
@@ -264,7 +264,7 @@ def test_the_hub_looks_after_signing_in_and_people(client: TestClient, behind: S
 
 
 def test_cookies_of_its_own_are_ignored(client: TestClient, behind: Settings) -> None:
-    """Only the gateway says who someone is: a LedgerStudio session cookie from the browser is
+    """Only the gateway says who someone is: a Ledger session cookie from the browser is
     dropped, and the server-side session never reaches the browser."""
     new_books(client, "Acme")
     response = client.get(f"{BASE}/auth/me", headers=person(write=False))

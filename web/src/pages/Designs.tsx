@@ -14,7 +14,7 @@ export interface LayoutSummary {
   updated_at: string;
 }
 
-// The page and its blocks, as the server stores them (see server/ledgerstudio/layouts.py).
+// The page and its blocks, as the server stores them (see server/studioapps/ledger/layouts.py).
 export interface LayoutDefinition {
   version: 1;
   page: PageSettings;

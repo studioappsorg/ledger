@@ -1,5 +1,5 @@
 {
-  // Run and Debug (⇧⌘D): pick "LedgerStudio" and press ▶ (or F5). Nothing to do first.
+  // Run and Debug (⇧⌘D): pick "Ledger" and press ▶ (or F5). Nothing to do first.
   // The first run makes .venv and installs the packages (a minute or two); after that it
   // starts in seconds. Everything shows in the Debug Console, and the browser opens at
   // http://localhost:8090 when the server is ready.
@@ -8,7 +8,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "LedgerStudio",
+      "name": "Ledger",
       "type": "node",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/dev.mjs",
@@ -23,14 +23,14 @@
       }
     },
     {
-      "name": "LedgerStudio (fresh install in data-fresh)",
+      "name": "Ledger (fresh install in data-fresh)",
       "type": "node",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/dev.mjs",
       "cwd": "${workspaceFolder}",
       "env": {
-        "LEDGERSTUDIO_PORT": "8091",
-        "LEDGERSTUDIO_DATA_DIR": "${workspaceFolder}/data-fresh"
+        "LEDGER_PORT": "8091",
+        "LEDGER_DATA_DIR": "${workspaceFolder}/data-fresh"
       },
       "console": "internalConsole",
       "outputCapture": "std",
@@ -45,15 +45,15 @@
       "name": "Server (Python breakpoints)",
       "type": "debugpy",
       "request": "launch",
-      "module": "ledgerstudio.cli",
+      "module": "studioapps.ledger.cli",
       "args": ["serve", "--port", "8090"],
       "cwd": "${workspaceFolder}/server",
       "python": "${workspaceFolder}/.venv/bin/python",
       "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
       "env": {
-        "LEDGERSTUDIO_WEB_WATCH": "1",
-        "LEDGERSTUDIO_DATA_DIR": "${workspaceFolder}/data",
-        "LEDGERSTUDIO_BASE_URL": "http://localhost:8090"
+        "LEDGER_WEB_WATCH": "1",
+        "LEDGER_DATA_DIR": "${workspaceFolder}/data",
+        "LEDGER_BASE_URL": "http://localhost:8090"
       },
       "console": "internalConsole",
       "justMyCode": true,

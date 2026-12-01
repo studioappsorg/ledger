@@ -6,7 +6,7 @@ import re
 import socket
 import threading
 from playwright.sync_api import sync_playwright, expect
-base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledgerstudio-shots/"); os.makedirs(out, exist_ok=True)
+base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledger-shots/"); os.makedirs(out, exist_ok=True)
 PASSWORD = "correct horse battery"
 mail: list[str] = []
 
@@ -36,7 +36,7 @@ threading.Thread(target=serve_smtp, daemon=True).start()
 
 
 def latest_code():
-    found = re.search(r"Subject: (\d{6}) is your LedgerStudio code", mail[-1])
+    found = re.search(r"Subject: (\d{6}) is your Ledger code", mail[-1])
     assert found, mail[-1][:300]
     return found.group(1)
 

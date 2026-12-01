@@ -6,10 +6,10 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from ledgerstudio import inbox
-from ledgerstudio.auth import Principal
-from ledgerstudio.config import Settings
-from ledgerstudio.db import connect, transaction
+from studioapps.ledger import inbox
+from studioapps.ledger.auth import Principal
+from studioapps.ledger.config import Settings
+from studioapps.ledger.db import connect, transaction
 
 from .conftest import Headers, first_book
 from .test_years import Books

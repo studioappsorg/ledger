@@ -32,9 +32,9 @@
       "label": "check: lint, types and tests",
       "detail": "ruff, mypy and pytest: what GitHub runs on every push",
       "type": "shell",
-      "command": "../.venv/bin/ruff check . && ../.venv/bin/ruff format --check . && ../.venv/bin/mypy ledgerstudio && ../.venv/bin/pytest -q",
+      "command": "../.venv/bin/ruff check . && ../.venv/bin/ruff format --check . && ../.venv/bin/mypy && ../.venv/bin/pytest -q",
       "windows": {
-        "command": "..\\.venv\\Scripts\\ruff.exe check .; if ($?) { ..\\.venv\\Scripts\\ruff.exe format --check . }; if ($?) { ..\\.venv\\Scripts\\mypy.exe ledgerstudio }; if ($?) { ..\\.venv\\Scripts\\pytest.exe -q }"
+        "command": "..\\.venv\\Scripts\\ruff.exe check .; if ($?) { ..\\.venv\\Scripts\\ruff.exe format --check . }; if ($?) { ..\\.venv\\Scripts\\mypy.exe }; if ($?) { ..\\.venv\\Scripts\\pytest.exe -q }"
       },
       "options": { "cwd": "${workspaceFolder}/server" },
       "group": { "kind": "test", "isDefault": true },

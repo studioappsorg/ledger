@@ -2,7 +2,7 @@
 brought across and then visible under Sales (run after browser-smoke.py, on fresh books)."""
 import os
 from playwright.sync_api import sync_playwright, expect
-base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledgerstudio-shots/"); os.makedirs(out, exist_ok=True)
+base = os.environ.get("BASE", "http://127.0.0.1:8099"); out = os.environ.get("OUT", "/tmp/ledger-shots/"); os.makedirs(out, exist_ok=True)
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
@@ -17,7 +17,7 @@ with sync_playwright() as p:
     page.get_by_role("link", name="Opening balances").click()
     page.get_by_role("heading", name="1. The day you start").wait_for()
 
-    page.get_by_label("First day in LedgerStudio").fill("2026-11-01")
+    page.get_by_label("First day in Ledger").fill("2026-11-01")
     page.get_by_label("Bank account debit").fill("5000")
     page.get_by_label("Owner's capital credit").fill("6250")
 

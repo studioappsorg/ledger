@@ -203,7 +203,7 @@ function OpeningForm({ onDone }: { onDone: () => void }) {
             <section class="card">
               <h2 class="card__title">1. The day you start</h2>
               <label class="field opening__date">
-                <span>First day in LedgerStudio</span>
+                <span>First day in Ledger</span>
                 <input type="date" value={switchDate} onInput={(e) => e.currentTarget.value && setSwitchDate(e.currentTarget.value)} />
                 <small class="muted">
                   Usually the start of a month, quarter or financial year. The balances are as at the end of{' '}

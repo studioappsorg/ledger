@@ -50,7 +50,7 @@ export function Login({ onDone, status }: { onDone: (session: Session) => void; 
         )}
         {!known?.can_reset_password && (
           <p class="muted small">
-            Locked out? Someone with access to the server can run <code>ledgerstudio reset-password --email you@…</code>
+            Locked out? Someone with access to the server can run <code>ledger reset-password --email you@…</code>
           </p>
         )}
       </form>
@@ -110,7 +110,7 @@ function CodeStep({ waiting, onDone, onBack }: {
         </p>
         <p class="muted small">
           No email? Check your spam folder. Someone with access to the server can turn two-factor login off for
-          you with <code>ledgerstudio two-factor-off you@…</code>
+          you with <code>ledger two-factor-off you@…</code>
         </p>
       </form>
     </main>

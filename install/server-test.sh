@@ -3,10 +3,11 @@
 #
 #   sudo install/server-test.sh --image IMAGE --i-understand [--edge-script FILE]
 #
-# It takes over ports 80 and 443, the studioapps network, the ledgerstudio compose project and
-# /usr/local/bin/{ledgerstudio,studioapps}, so run it only on a throwaway VM, never on a server
-# in use. IMAGE is a LedgerStudio image to install (for example ghcr.io/studioappsorg/ledgerstudio:0.9.16,
-# or one built from this repo with: docker build -f server/Dockerfile -t ledgerstudio-test .).
+# It takes over ports 80 and 443, the studioapps network, the ledger and ledgerstudio compose
+# projects and /usr/local/bin/{ledger,ledgerstudio,studioapps}, so run it only on a throwaway VM,
+# never on a server
+# in use. IMAGE is a Ledger image to install (for example ghcr.io/studioappsorg/ledger:0.9.16,
+# or one built from this repo with: docker build -f server/Dockerfile -t ledger-test .).
 # The caddy:2 and caddy:2.10 images must be available.
 #
 # Sites are served with Caddy's own certificate authority ("tls internal"), so nothing here
@@ -24,14 +25,14 @@ while [ $# -gt 0 ]; do
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
-[ -n "$IMAGE" ] || { echo "Give the LedgerStudio image to install: --image IMAGE" >&2; exit 2; }
+[ -n "$IMAGE" ] || { echo "Give the Ledger image to install: --image IMAGE" >&2; exit 2; }
 [ "$SURE" = 1 ] || { echo "This takes over Docker, ports 80/443 and /usr/local/bin. Add --i-understand on a throwaway VM." >&2; exit 2; }
 [ "$(id -u)" = 0 ] || { echo "Run it as root (sudo)." >&2; exit 2; }
 
 WORK=$(mktemp -d)
 export STUDIOAPPS_EDGE_DIR="$WORK/edge"
-export LEDGERSTUDIO_SKIP_INTERNET_CHECK=1 LEDGERSTUDIO_HTTPS_WAIT=2
-DIR="$WORK/ledgerstudio"
+export LEDGER_SKIP_INTERNET_CHECK=1 LEDGER_HTTPS_WAIT=2
+DIR="$WORK/ledger"
 PASSED=0
 
 ok() { PASSED=$((PASSED + 1)); printf '  \033[32mok\033[0m %s\n' "$*"; }
@@ -39,11 +40,15 @@ bad() { printf '  \033[31mFAILED\033[0m %s\n' "$*" >&2; exit 1; }
 
 reset_server() {
   docker rm -f studioapps-edge t-other t-squatter >/dev/null 2>&1 || true
-  docker ps -aq --filter label=com.docker.compose.project=ledgerstudio | xargs -r docker rm -f >/dev/null 2>&1 || true
-  docker network rm studioapps ledgerstudio_default t-clash >/dev/null 2>&1 || true
+  local project
+  for project in ledger ledgerstudio; do
+    docker ps -aq --filter "label=com.docker.compose.project=$project" | xargs -r docker rm -f >/dev/null 2>&1 || true
+  done
+  docker network rm studioapps ledger_default ledgerstudio_default t-clash >/dev/null 2>&1 || true
   docker volume rm ledgerstudio_caddy_data ledgerstudio_caddy_config >/dev/null 2>&1 || true
-  rm -rf "${WORK:?}/edge" "${WORK:?}/ledgerstudio"
-  rm -f /usr/local/bin/ledgerstudio /usr/local/bin/studioapps /etc/cron.daily/ledgerstudio-backup
+  rm -rf "${WORK:?}/edge" "${WORK:?}/ledger"
+  rm -f /usr/local/bin/ledger /usr/local/bin/ledgerstudio /usr/local/bin/studioapps \
+    /etc/cron.daily/ledger-backup /etc/cron.daily/ledgerstudio-backup
 }
 trap 'reset_server; rm -rf "${WORK:?}"' EXIT
 
@@ -53,7 +58,13 @@ install_new() { # the installer being tested
   bash "$INSTALLER" --domain books.test --yes --skip-dns-check --dir "$DIR" --image "$IMAGE" \
     --caddy-extra "tls internal" "${edge_args[@]}"
 }
-install_old() { # the 0.9.15 installer, which runs LedgerStudio's own Caddy
+install_renamed() { # the last LedgerStudio installer (0.9.18), from before the rename to Ledger
+  local old="$WORK/install-0.9.18.sh"
+  git -C "$HERE/.." show 54c6fed:install/install.sh >"$old"
+  LEDGERSTUDIO_SKIP_INTERNET_CHECK=1 LEDGERSTUDIO_HTTPS_WAIT=2 bash "$old" --domain books.test --yes \
+    --skip-dns-check --dir "$DIR" --image "$IMAGE" --caddy-extra "tls internal" "${edge_args[@]}" >/dev/null
+}
+install_old() { # the 0.9.15 installer, which runs Ledger's own Caddy
   local old="$WORK/install-0.9.15.sh"
   git -C "$HERE/.." show v0.9.13:install/install.sh >"$old" 2>/dev/null \
     || git -C "$HERE/.." show 51ae6c3:install/install.sh >"$old"
@@ -95,16 +106,16 @@ ok "answers at https://books.test through the shared Caddy"
 grep -q '^  caddy:' "$DIR/compose.yml" && bad "compose.yml still has its own Caddy"
 docker ps --format '{{.Names}} {{.Ports}}' | grep -v studioapps-edge | grep -q ':443->' && bad "something other than the shared Caddy holds 443"
 ok "no Caddy of its own; only the shared Caddy holds ports 80 and 443"
-studioapps sites | grep -q 'ledgerstudio .*books.test .*ledgerstudio-app:8080' || bad "studioapps sites doesn't list it"
+studioapps sites | grep -q 'ledger .*books.test .*ledger-app:8080' || bad "studioapps sites doesn't list it"
 ok "studioapps sites lists it"
-[ "$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' ledgerstudio-app-1 | sed -n 's/^LEDGERSTUDIO_TRUSTED_PROXIES=//p')" = "172.31.250.2" ] \
+[ "$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' ledger-app-1 | sed -n 's/^LEDGER_TRUSTED_PROXIES=//p')" = "172.31.250.2" ] \
   || bad "the app doesn't trust only the shared Caddy"
 ok "trusts forwarded addresses from 172.31.250.2 only"
 docker run --rm --network studioapps caddy:2.10 caddy version >/dev/null
 from_inside=$(docker run --rm --network studioapps --entrypoint "" "$IMAGE" python -c \
-  "import urllib.request as u; print(u.urlopen(u.Request('http://ledgerstudio-app:8080/api/v1/health', headers={'X-Forwarded-For': '1.2.3.4'})).status)")
+  "import urllib.request as u; print(u.urlopen(u.Request('http://ledger-app:8080/api/v1/health', headers={'X-Forwarded-For': '1.2.3.4'})).status)")
 [ "$from_inside" = 200 ] || bad "the app isn't reachable on the studioapps network"
-ok "reachable by the shared Caddy as ledgerstudio-app:8080"
+ok "reachable by the shared Caddy as ledger-app:8080"
 
 echo "Running it again"
 db_before=$(stat -c %i "$DIR/data/ledgerstudio.db")
@@ -116,18 +127,35 @@ ok "a second run keeps the data and keeps answering"
 echo "Sharing the server"
 other_app
 wait_answer other.test "the other app" || bad "the other app doesn't answer"
-wait_answer books.test || bad "LedgerStudio stopped answering when another app joined"
-ok "another app and LedgerStudio both answer, at their own addresses"
+wait_answer books.test || bad "Ledger stopped answering when another app joined"
+ok "another app and Ledger both answer, at their own addresses"
 install_new >"$WORK/out.log" 2>&1 || { tail -20 "$WORK/out.log"; bad "re-running beside another app failed"; }
-wait_answer other.test "the other app" || bad "re-running LedgerStudio's installer broke the other app"
-ok "re-running LedgerStudio's installer leaves the other app alone"
+wait_answer other.test "the other app" || bad "re-running Ledger's installer broke the other app"
+ok "re-running Ledger's installer leaves the other app alone"
 
 echo "Uninstalling"
-echo uninstall | ledgerstudio uninstall >"$WORK/out.log" 2>&1 || { tail -20 "$WORK/out.log"; bad "uninstall failed"; }
-studioapps sites | grep -q '^ledgerstudio ' && bad "the site is still on the shared Caddy"
+echo uninstall | ledger uninstall >"$WORK/out.log" 2>&1 || { tail -20 "$WORK/out.log"; bad "uninstall failed"; }
+studioapps sites | grep -q '^ledger ' && bad "the site is still on the shared Caddy"
 [ -f "$DIR/data/ledgerstudio.db" ] || bad "uninstall deleted the books"
-wait_answer other.test "the other app" || bad "uninstalling LedgerStudio broke the other app"
+wait_answer other.test "the other app" || bad "uninstalling Ledger broke the other app"
 ok "takes the site off, keeps the books, and the other app carries on"
+
+echo "Upgrading an install from before the rename (LedgerStudio 0.9.18)"
+reset_server
+mkdir -p "$WORK"
+install_renamed
+wait_answer books.test || bad "the LedgerStudio install didn't answer"
+db_before=$(stat -c %i "$DIR/data/ledgerstudio.db")
+install_new >"$WORK/out.log" 2>&1 || { tail -20 "$WORK/out.log"; bad "upgrading it failed"; }
+wait_answer books.test || bad "it doesn't answer after upgrading"
+[ "$(stat -c %i "$DIR/data/ledgerstudio.db")" = "$db_before" ] || bad "upgrading replaced the data"
+[ "$(docker ps -q --filter label=com.docker.compose.project=ledgerstudio --filter label=com.docker.compose.service=app | wc -l)" = 1 ] \
+  && [ -z "$(docker ps -q --filter label=com.docker.compose.project=ledger)" ] || bad "the app isn't running exactly once, in its old project"
+studioapps sites | grep -q 'ledgerstudio .*books.test .*ledgerstudio-app:8080' || bad "its site changed name or address"
+[ "$(readlink /usr/local/bin/ledgerstudio)" = /usr/local/bin/ledger ] && [ ! -e /etc/cron.daily/ledgerstudio-backup ] \
+  || bad "the old command isn't a link to the new one, or there are two nightly jobs"
+ledger version >/dev/null || bad "the ledger command doesn't work"
+ok "keeps its data, project, site and address; ledger and ledgerstudio both work"
 
 echo "Moving an install from 0.9.15 (its own Caddy)"
 reset_server

@@ -27,7 +27,7 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
-      - run: mypy ledgerstudio
+      - run: mypy
       - run: pytest -q
 
   web:
@@ -54,13 +54,13 @@ jobs:
       - name: Installer dry run (writes the files, starts nothing)
         run: |
           bash install/install.sh --dry-run --dir "$RUNNER_TEMP/ls" --domain books.example.com --yes
-          bash -n "$RUNNER_TEMP/ls/ledgerstudio"
-          shellcheck "$RUNNER_TEMP/ls/ledgerstudio"
-          grep -q "LEDGERSTUDIO_BACKUP_DIR: /backups" "$RUNNER_TEMP/ls/compose.yml"
-          grep -q 'LEDGERSTUDIO_TRUSTED_PROXIES: "172.31.250.2"' "$RUNNER_TEMP/ls/compose.yml"
-          grep -q "aliases: \[ledgerstudio-app\]" "$RUNNER_TEMP/ls/compose.yml"
+          bash -n "$RUNNER_TEMP/ls/ledger"
+          shellcheck "$RUNNER_TEMP/ls/ledger"
+          grep -q "LEDGER_BACKUP_DIR: /backups" "$RUNNER_TEMP/ls/compose.yml"
+          grep -q 'LEDGER_TRUSTED_PROXIES: "172.31.250.2"' "$RUNNER_TEMP/ls/compose.yml"
+          grep -q "aliases: \[ledger-app\]" "$RUNNER_TEMP/ls/compose.yml"
           ! grep -q "^  caddy:" "$RUNNER_TEMP/ls/compose.yml"
-          grep -q "reverse_proxy ledgerstudio-app:8080" "$RUNNER_TEMP/ls/ledgerstudio.caddy"
+          grep -q "reverse_proxy ledger-app:8080" "$RUNNER_TEMP/ls/ledger.caddy"
       - name: The pinned shared Caddy script is published, byte for byte
         run: |
           version=$(sed -n 's/^EDGE_VERSION="\(.*\)"$/\1/p' install/install.sh)

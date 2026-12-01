@@ -237,7 +237,7 @@ function TaxReport() {
           );
         }}
       </Loading>
-      <p class="muted small">Enter these figures in {where}. LedgerStudio works out the figures; it doesn't lodge the return. Check the box numbers against the current form. Once it's filed, lock the period in Settings.</p>
+      <p class="muted small">Enter these figures in {where}. Ledger works out the figures; it doesn't lodge the return. Check the box numbers against the current form. Once it's filed, lock the period in Settings.</p>
     </section>
   );
 }

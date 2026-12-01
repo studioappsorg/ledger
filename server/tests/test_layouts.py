@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from ledgerstudio import layouts
+from studioapps.ledger import layouts
 
 from .conftest import Headers
 from .test_years import Books

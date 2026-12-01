@@ -1,6 +1,6 @@
 # Development stack. Owners will install with the one-line installer instead (0.7).
 #   docker compose up --build
-#   docker compose exec app ledgerstudio create-api-key --name dev
+#   docker compose exec app ledger create-api-key --name dev
 services:
   app:
     build:
@@ -9,7 +9,7 @@ services:
     ports:
       - "8080:8080"
     environment:
-      LEDGERSTUDIO_BASE_URL: http://localhost:8080
+      LEDGER_BASE_URL: http://localhost:8080
     volumes:
       - data:/data
 

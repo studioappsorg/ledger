@@ -39,7 +39,7 @@ export function App() {
     onSessionEnded(signedOut);
     api<AuthStatus>('/auth/status')
       .then((status) => {
-        if (status.hub && !status.user) setState({ kind: 'error', message: 'Open LedgerStudio from StudioHub.' });
+        if (status.hub && !status.user) setState({ kind: 'error', message: 'Open Ledger from StudioHub.' });
         else if (status.setup_required) setState({ kind: 'setup' });
         else if (status.user) signedIn(status.user);
         else setState({ kind: 'login', status });

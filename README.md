@@ -1,4 +1,4 @@
-# LedgerStudio
+# StudioApps Ledger
 
 Free, self-hosted bookkeeping for new startups, sole traders, side businesses, clubs and
 community groups that don't have an accounting system yet. Built for Australia and New
@@ -11,7 +11,7 @@ hand to the accountant. Plain words on top, a proper double-entry ledger underne
 
 **Status: 0.9.17.** Everything in the plan's version 1 is in; what's left
 before 1.0 is an accountant's review of the test years and fixes from the first real users.
-See the [product plan](docs/LedgerStudio-Product-Plan.md) and its iteration plan.
+See the [product plan](docs/Ledger-Product-Plan.md) and its iteration plan.
 
 ## Install
 
@@ -22,16 +22,16 @@ pointing at it:
 curl -fsSL https://getstudioapps.com/ledger | sudo bash
 ```
 
-It installs Docker if needed, runs LedgerStudio behind the server's shared Caddy for HTTPS
-(so other Studio apps can share the server), and adds a `ledgerstudio` command for updates,
+It installs Docker if needed, runs Ledger behind the server's shared Caddy for HTTPS
+(so other Studio apps can share the server), and adds a `ledger` command for updates,
 backups and restores. Details: [install/](install/README.md).
 
 ## Behind StudioHub
 
-LedgerStudio can also run as one of the Studio Apps behind
+Ledger can also run as one of the Studio Apps behind
 [StudioHub](https://getstudioapps.com), which installs it from Account > Apps. StudioHub then
 signs people in, and its accounts and roles (Owner, Bookkeeper and Accountant) are
-LedgerStudio's. Set `STUDIO_HUB=on` and LedgerStudio:
+Ledger's. Set `STUDIO_HUB=on` and Ledger:
 
 - serves everything under `STUDIO_BASE_PATH` (e.g. `/ledger`), with StudioHub's bar on top;
 - takes the account and person from the gateway's `X-Studio-*` headers, and believes them, and
@@ -43,22 +43,22 @@ LedgerStudio's. Set `STUDIO_HUB=on` and LedgerStudio:
   read them. Books started later are theirs too, with the same role;
 - shows each request only the account the gateway names: its books, its people, its API keys;
 - keeps each account's books in StudioHub's account folder,
-  `LEDGERSTUDIO_DATA_DIR/<account>/ledger/books/<entity>/`, and its main database (people,
-  accounts, the list of books, API keys) in `LEDGERSTUDIO_DATA_DIR/_apps/ledger/`. A StudioHub
-  account is a LedgerStudio account with the same id;
+  `LEDGER_DATA_DIR/<account>/ledger/books/<entity>/`, and its main database (people,
+  accounts, the list of books, API keys) in `LEDGER_DATA_DIR/_apps/ledger/`. A StudioHub
+  account is a Ledger account with the same id;
 - answers StudioHub at `/_studio/…` (manifest, health, provisioning, people, sync, and moving
-  LedgerStudio logins over), checking the hub's signed token against `STUDIO_HUB_URL`'s keys,
+  Ledger logins over), checking the hub's signed token against `STUDIO_HUB_URL`'s keys,
   and uses `STUDIO_APP_CREDENTIAL` to fetch the user list and report its version.
 
 | Variable | Meaning |
 | --- | --- |
-| `STUDIO_HUB` | `on` behind StudioHub; otherwise LedgerStudio runs on its own, exactly as before |
+| `STUDIO_HUB` | `on` behind StudioHub; otherwise Ledger runs on its own, exactly as before |
 | `STUDIO_BASE_PATH` | Where the hub serves it, e.g. `/ledger` |
 | `STUDIO_GATEWAY_IPS` | The gateway's addresses, comma-separated (the shared Caddy: `172.31.250.2`) |
 | `STUDIO_HUB_URL` | The hub's internal address, e.g. `http://studiohub-app:8090` |
 | `STUDIO_APP_CREDENTIAL` | This install's credential for the hub's API |
 
-StudioHub sets all of these when it installs LedgerStudio. API keys still work, each on its own
+StudioHub sets all of these when it installs Ledger. API keys still work, each on its own
 set of books, through `/ledger/api/v1/`.
 
 StudioHub's backups and exports hold each account's folder, so they have the books themselves.
@@ -67,22 +67,22 @@ too until they do.
 
 ## What's in it
 
-- **Posting engine** (`server/ledgerstudio/ledger.py`), the only code that writes to the
+- **Posting engine** (`server/studioapps/ledger/ledger.py`), the only code that writes to the
   journal. Every entry balances, amounts are whole cents, entry numbers have no gaps,
   archived accounts take no new postings, and nothing is dated on or before the lock date.
 - **Permanent records.** Posted entries can't be edited or deleted, enforced by database
   triggers as well as the code; mistakes are corrected with a reversing entry.
 - **Audit log** of every change with before and after, also protected by triggers.
 - **Trial balance**, account ledgers with running balances, and an integrity check
-  (`ledgerstudio check`, or `GET /api/v1/integrity`) that re-verifies the whole journal.
+  (`ledger check`, or `GET /api/v1/integrity`) that re-verifies the whole journal.
 - **Logins** for an owner, bookkeepers and read-only accountants, plus API keys.
   Only the owner can set or move the lock date.
-- **Tax engine** (`server/ledgerstudio/tax.py`). A tax code is a stack of components, each
+- **Tax engine** (`server/studioapps/ledger/tax.py`). A tax code is a stack of components, each
   with dated rates, its own account and its own rounding. Components can be compound
   (Australian GST on wine is charged on the price including WET), and those that can't be
   claimed back on purchases (US sales tax) are added to the cost. Amounts can include or
   exclude tax; inclusive amounts always add back to exactly what was entered.
-- **Country packs** (`server/ledgerstudio/country_packs/`): Australia (GST, WET, Simpler BAS
+- **Country packs** (`server/studioapps/ledger/country_packs/`): Australia (GST, WET, Simpler BAS
   labels), New Zealand (GST with its historic rates, GST return boxes) and the US (state,
   county, city and district sales tax at rates the user enters, with a chart of accounts
   mapped to Schedule C lines), Canada (GST, HST, PST, RST and QST by province or territory,
@@ -118,7 +118,7 @@ too until they do.
 - **Reports**: profit and loss (income and expenditure for a club), balance sheet, the GST
   or sales tax worksheet on the cash or accrual basis with the return's boxes (AU Simpler BAS,
   NZ GST return, US sales tax), and for the US the 1099-NEC contractors and Schedule C.
-- **Year end**: enter the closing stock value and LedgerStudio posts the change between stock
+- **Year end**: enter the closing stock value and Ledger posts the change between stock
   and cost of sales (correct it as often as needed until the year is locked), with each
   country's simplified stock rule explained (the ATO's $5,000 rule, IRD's low-value stock
   rule, the US small business inventory exception). Then lock the year.
@@ -171,7 +171,7 @@ too until they do.
 - **Repeating invoices and bills** for rent, retainers, subscriptions and fees: "Repeat…" on any
   invoice or bill, every N weeks, months or years, until a date or a number of times. Each one is
   left as a draft, approved, or (invoices) approved and emailed. `{month}` in a description becomes
-  the month it's for. The server makes them hourly (or `ledgerstudio run-repeats`); change the
+  the month it's for. The server makes them hourly (or `ledger run-repeats`); change the
   price, move the next date, pause or end them under Sales or Purchases → Repeating.
 - **Getting paid**: Sales → Overdue lists every customer who's late, by how much and when they
   were last reminded; one click emails each a friendly reminder listing their overdue invoices,
@@ -186,7 +186,7 @@ too until they do.
 - **Two-factor login**: after the password, a 6-digit code sent to the login's email (through
   the books' own email settings). Anyone can turn it on in Your account; an owner can require it
   for everyone using their books. Codes last 10 minutes with 5 tries; "don't ask again on this
-  device" skips it for 30 days. Locked out? `ledgerstudio two-factor-off EMAIL` on the server.
+  device" skips it for 30 days. Locked out? `ledger two-factor-off EMAIL` on the server.
 - **Audit trail**: every change to money, documents, payments, bank matching, the inbox,
   records and settings is kept with who made it (login or API key), when, from where (IP
   address and device), and the record before and after. Exports, backups, period locks,
@@ -211,12 +211,12 @@ too until they do.
 | [`server/`](server/README.md) | The API: Python 3.12+, FastAPI, SQLite |
 | [`web/`](web/README.md) | The web app: Preact and TypeScript |
 | `scripts/` | Browser smoke tests: a fresh install, a quote to a paid invoice, a supplier bill, a bank import and the reports, the year end, exports and backups |
-| [`install/`](install/README.md) | The one-line server installer and the `ledgerstudio` host command |
+| [`install/`](install/README.md) | The one-line server installer and the `ledger` host command |
 | `docs/` | The product plan |
 
 ## Development
 
-**In VS Code:** open this folder, pick **LedgerStudio** in Run and Debug and press F5. The
+**In VS Code:** open this folder, pick **Ledger** in Run and Debug and press F5. The
 first run sets everything up; after that it starts in seconds, builds and watches the web
 app, and opens http://localhost:8090. See [VS Code Setup](VS%20Code%20Setup.md).
 
@@ -228,10 +228,10 @@ app, and opens http://localhost:8090. See [VS Code Setup](VS%20Code%20Setup.md).
 python3 -m venv .venv && .venv/bin/pip install -e "server[dev]"
 (cd web && npm ci && npm run build)
 cd server && ../.venv/bin/pytest -q
-../.venv/bin/ledgerstudio serve      # http://127.0.0.1:8080, API docs at /api/docs
+../.venv/bin/ledger serve      # http://127.0.0.1:8080, API docs at /api/docs
 ```
 
-`LEDGERSTUDIO_WEB_WATCH=1` makes `ledgerstudio serve` rebuild the web app whenever you
+`LEDGER_WEB_WATCH=1` makes `ledger serve` rebuild the web app whenever you
 save, so there's no second terminal to keep running.
 
 Or with Docker: `docker compose up --build`.

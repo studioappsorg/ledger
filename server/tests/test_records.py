@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from ledgerstudio.config import Settings
+from studioapps.ledger.config import Settings
 
 from .conftest import OWNER, Headers, first_book
 

@@ -6,9 +6,9 @@ from datetime import date
 
 from fastapi.testclient import TestClient
 
-from ledgerstudio import overview
-from ledgerstudio.config import Settings
-from ledgerstudio.db import connect
+from studioapps.ledger import overview
+from studioapps.ledger.config import Settings
+from studioapps.ledger.db import connect
 
 from .conftest import Headers, first_book
 from .test_bank import CSV, upload

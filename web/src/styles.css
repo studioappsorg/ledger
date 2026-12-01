@@ -1,4 +1,4 @@
-/* LedgerStudio web app. Colours come from --ui-* tokens, switched by [data-theme]. */
+/* Ledger web app. Colours come from --ui-* tokens, switched by [data-theme]. */
 
 :root {
   /* Light: warm linen. */
@@ -603,7 +603,7 @@ details.guide p, details.guide li { font-size: 14px; }
 .tcard__kind { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ui-muted); }
 .tcard__desc { font-size: 13px; color: var(--ui-muted); line-height: 1.4; }
 
-/* ---- LedgerStudio ------------------------------------------------------ */
+/* ---- Ledger ------------------------------------------------------ */
 
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .amount-in { color: var(--ui-success); }

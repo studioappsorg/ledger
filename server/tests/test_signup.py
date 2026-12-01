@@ -7,7 +7,7 @@ from email.message import EmailMessage
 
 from fastapi.testclient import TestClient
 
-from ledgerstudio.config import Settings
+from studioapps.ledger.config import Settings
 
 from .test_entities import books, call, login, set_up
 from .test_sales import smtp

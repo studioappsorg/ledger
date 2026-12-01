@@ -9,9 +9,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from ledgerstudio.cli import main
-from ledgerstudio.config import Settings
-from ledgerstudio.repeats import fill, occurrence
+from studioapps.ledger.cli import main
+from studioapps.ledger.config import Settings
+from studioapps.ledger.repeats import fill, occurrence
 
 from .conftest import Headers
 from .test_sales import books, owner, smtp  # noqa: F401 - fixtures
@@ -193,7 +193,7 @@ def test_bills_and_the_command(
     }
     assert client.post(f"{V1}/repeats", json=body, headers=owner).status_code == 422  # bills aren't emailed
     ok(client.post(f"{V1}/repeats", json={**body, "action": "approve"}, headers=owner), 201)
-    monkeypatch.setenv("LEDGERSTUDIO_DATA_DIR", str(settings.data_dir))
+    monkeypatch.setenv("LEDGER_DATA_DIR", str(settings.data_dir))
     assert main(["run-repeats"]) == 0
     assert "Made 1 repeating document" in capsys.readouterr().out
     bills = ok(client.get(f"{V1}/bills", headers=owner))["data"]
