@@ -106,6 +106,8 @@ git tag -a v0.7.0 -m "Ledger 0.7.0"
 git push origin v0.7.0
 ```
 
+**In the browser:** GitHub → Actions → **Release** → **Run workflow**, keep *Use workflow from* on `main`, type the version (as in `server/pyproject.toml`, no `v`) and run it. The release makes the tag on that commit. It first checks the version matches the code and isn't released yet.
+
 The release workflow runs all the checks (`ci.yml`, including a shellcheck and dry run of the
 installer), builds the image for amd64 and arm64, pushes it to `ghcr.io/studioappsorg/ledger`
 (tags `0.7.0`, `0.7`, `latest`, and from 1.0 on also the major version), then creates a
