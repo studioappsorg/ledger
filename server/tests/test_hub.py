@@ -146,7 +146,7 @@ def test_only_the_gateway_gets_in(behind: Settings) -> None:
         assert response.status_code == 403
         assert response.json()["title"] == "Open Ledger from StudioHub"
         # The hub's own calls come over the internal network, with its signature instead.
-        assert other.get("/_studio/health").json() == {"status": "ok", "version": hub.__version__}
+        assert other.get("/_studio/health").json()["status"] == "ok"
         assert other.get("/_studio/manifest").json()["slug"] == "ledger"
 
 

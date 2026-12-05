@@ -107,6 +107,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         applied = migrate(settings)
         if applied:
             log.info("Applied migrations: %s", ", ".join(applied))
+        from .entities import reconcile_all
+
+        if found := reconcile_all(settings):  # books in an account's folder are its books
+            log.info("Listed %d set(s) of books found in account folders", found)
         task = asyncio.create_task(_hourly(settings)) if settings.scheduler else None
         if settings.hub:
             import threading

@@ -157,6 +157,13 @@ def ensure_account(settings: Settings, account_id: str, username: str) -> None:
             main.close()
         HUB_ACCOUNT_NAMES[account_id] = username
         settings.account_folder(account_id).mkdir(parents=True, exist_ok=True)
+        from .entities import reconcile
+
+        main = connect(settings.database_path)
+        try:
+            reconcile(settings, main, account_id)  # books in its folder are its books
+        finally:
+            main.close()
         _ready.add(done)
 
 
@@ -558,6 +565,39 @@ class Provision(BaseModel):
     account_id: Annotated[str, Field(min_length=5, max_length=40)]
 
 
+LOW_DISK = 500 * 1024 * 1024
+
+
+def health_checks(settings: Settings) -> list[dict[str, str]]:
+    """The database answers, there's room on the disk, and email has a way out."""
+    import shutil
+
+    checks = []
+    try:
+        main = connect(settings.database_path)
+        try:
+            main.execute("SELECT COUNT(*) FROM entities").fetchone()
+        finally:
+            main.close()
+        checks.append({"id": "database", "status": "ok", "detail": "The database answers"})
+    except Exception as exc:  # the point is to report it
+        checks.append({"id": "database", "status": "error", "detail": f"The database didn't answer: {exc}"})
+    folder = settings.hub_root or settings.data_dir
+    free = shutil.disk_usage(folder).free if folder.exists() else 0
+    checks.append(
+        {"id": "disk", "status": "ok", "detail": f"{free // (1024 * 1024)} MB free"}
+        if free >= LOW_DISK
+        else {"id": "disk", "status": "warning", "detail": f"Only {free // (1024 * 1024)} MB free"}
+    )
+    hub_mail = bool(settings.hub_url and settings.app_credential)
+    checks.append(
+        {"id": "sending", "status": "ok", "detail": "Email goes through StudioHub"}
+        if hub_mail
+        else {"id": "sending", "status": "warning", "detail": "StudioHub's address or credential isn't set"}
+    )
+    return checks
+
+
 class SharedSettings(BaseModel):
     """What `PUT /_studio/accounts/{a}/settings` carries (StudioHub's business.document)."""
 
@@ -593,7 +633,8 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
 
     @router.get("/health")
     def health() -> dict[str, Any]:
-        return {"status": "ok", "version": __version__}
+        """Contract 2 (StudioHub design §8.1): `checks` say what's wrong in plain words."""
+        return {"status": "ok", "version": __version__, "checks": health_checks(settings)}
 
     @router.post("/accounts/{account}/provision", dependencies=signed)
     def provision(account: str, body: Provision) -> dict[str, Any]:
@@ -656,6 +697,9 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         main = main_db()
         try:
             account_id = account_by_name(main, account)
+            from .entities import reconcile
+
+            reconcile(settings, main, account_id)  # after a restore: books back in the folder
             with transaction(main):
                 keep = []
                 for person in people:

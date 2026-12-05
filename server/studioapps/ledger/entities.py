@@ -1,8 +1,10 @@
 """Entities: the separate sets of books on one install (a business, a club, a test company).
 
 The main database lists them and says who can use each, with what role. Each entity's
-books are a folder of their own under data/books/<entity id>/ (database and attachments),
-so the accounting code never sees more than one entity at a time.
+books are a folder of their own in its account's folder, `<account>/books/<entity id>/`
+(database and attachments), so the accounting code never sees more than one entity at a time.
+That folder is the list of the account's books: `reconcile` adds back any the main database
+doesn't know, so an account restored from a backup, or moved, has all its books.
 """
 
 from __future__ import annotations
@@ -171,6 +173,65 @@ def create(
         shutil.rmtree(settings.book(entity_id).folder, ignore_errors=True)
         raise
     return entity_id
+
+
+def reconcile(settings: Settings, main: sqlite3.Connection, account_id: str) -> list[str]:
+    """The account's folder is the list of its books (StudioHub F3): every `books/<entity>/`
+    with a database is a set of books in this account. Books found there that the main database
+    doesn't list (an account restored from a backup, or moved to a new server) are added back,
+    with the account's owners as their owners; behind the hub, the hub's next sync gives
+    everyone else their role. Returns the books added."""
+    try:
+        folder = settings.account_folder(account_id) / "books"
+    except KeyError:
+        return []  # behind the hub, an account whose name isn't known yet
+    if not folder.is_dir():
+        return []
+    added = []
+    for book_dir in sorted(p for p in folder.iterdir() if p.is_dir()):
+        entity_id = book_dir.name
+        if not entity_id.startswith("ent_") or not entity_id.replace("_", "").isalnum():
+            continue
+        if not (book_dir / "ledgerstudio.db").is_file():
+            continue
+        row = main.execute("SELECT account_id FROM entities WHERE id = ?", (entity_id,)).fetchone()
+        if row is not None:
+            if row["account_id"] != account_id:
+                log.warning("Books %s are in %s's folder but belong to %s here", entity_id, account_id,
+                            row["account_id"])  # fmt: skip
+            continue
+        book = connect(book_dir / "ledgerstudio.db")
+        try:
+            named = book.execute("SELECT name FROM organisation WHERE id = 1").fetchone()
+        except sqlite3.Error:
+            named = None
+        finally:
+            book.close()
+        with transaction(main):
+            main.execute(
+                "INSERT INTO entities (id, name, created_at, account_id) VALUES (?, ?, ?, ?)",
+                (entity_id, named[0] if named else "", now(), account_id),
+            )
+            main.execute(
+                "INSERT OR IGNORE INTO memberships (user_id, entity_id, role, created_at)"
+                " SELECT user_id, ?, 'owner', ? FROM account_members WHERE account_id = ? AND role = 'owner'",
+                (entity_id, now(), account_id),
+            )
+        settings.book(entity_id, account_id)
+        added.append(entity_id)
+        log.info("Found books %s in account %s's folder and listed them again", entity_id, account_id)
+    return added
+
+
+def reconcile_all(settings: Settings) -> int:
+    main = connect(settings.database_path)
+    try:
+        if not main.execute("SELECT 1 FROM sqlite_master WHERE name = 'accounts'").fetchone():
+            return 0
+        ids = [r["id"] for r in main.execute("SELECT id FROM accounts")]
+        return sum(len(reconcile(settings, main, account_id)) for account_id in ids)
+    finally:
+        main.close()
 
 
 def get(main: sqlite3.Connection, entity_id: str) -> sqlite3.Row:
