@@ -98,6 +98,7 @@ def test_attention_is_for_the_person_and_their_role(client: TestClient, sample: 
     overdue = next(i for i in owner if i["key"] == "overdue-invoices")
     assert overdue["level"] == "urgent" and overdue["count"] >= 1
     assert overdue["link"] == f"/ledger/overdue?books={sample}"
+    assert overdue["detail"].startswith("$") and overdue["detail"].endswith(" owing")
     assert not any(i["key"].startswith("drafts") for i in owner)  # muted items stay in Ledger
 
     accountant = client.get(path + "usr_bea", headers=asking("usr_bea", "accountant")).json()["items"]

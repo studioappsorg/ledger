@@ -124,6 +124,8 @@ def attention(
         conn = connect(settings.book(entity["id"], account_id).database_path)
         try:
             found = overview.needs_doing(conn, today)["items"]
+            org = conn.execute("SELECT currency FROM organisation WHERE id = 1").fetchone()
+            currency = (org["currency"] if org else "") or "AUD"
         finally:
             conn.close()
         for item in found:
@@ -134,7 +136,9 @@ def attention(
                 {
                     "key": f"{entity['id']}:{item['key']}" if many else item["key"],
                     "text": f"{entity['name']}: {item['title']}" if many else item["title"],
-                    "detail": (item.get("amount") and f"{item['amount']} owing") or item.get("detail", ""),
+                    "detail": f"{money_text(money.parse(item['amount']), currency)} owing"
+                    if item.get("amount")
+                    else item.get("detail", ""),
                     "count": count,
                     "level": LEVEL.get(item.get("tone", ""), "info"),
                     "link": f"{base_path}{item['href']}?books={entity['id']}",
