@@ -156,12 +156,15 @@ def create(
     settings.book(entity_id, account_id)  # its folder is in the account's
     try:
         migrate_book(settings, entity_id)
-        if name:
-            book = connect(settings.book(entity_id).database_path)
-            try:
+        book = connect(settings.book(entity_id).database_path)
+        try:
+            from .shared import start_new_book
+
+            start_new_book(settings, account_id, book)  # behind StudioHub: the hub's details
+            if name:
                 book.execute("UPDATE organisation SET name = ?, updated_at = ? WHERE id = 1", (name, now()))
-            finally:
-                book.close()
+        finally:
+            book.close()
     except Exception:
         with transaction(main):
             main.execute("DELETE FROM entities WHERE id = ?", (entity_id,))

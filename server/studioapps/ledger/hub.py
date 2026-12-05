@@ -74,7 +74,7 @@ MANIFEST: dict[str, Any] = {
     "slug": HUB_SLUG,
     "name": "Ledger",
     "version": __version__,
-    "contract": 1,
+    "contract": 2,
     "roles": ROLES,
     "default_role": "bookkeeper",
     "port": 8080,
@@ -82,6 +82,8 @@ MANIFEST: dict[str, Any] = {
     "public_paths": [],
     # Scripts may call the API with an API key for one of the account's sets of books.
     "api_paths": ["/api/v1/"],
+    # Contract 2: the shared business settings it uses (StudioHub-Functional-Design.md §5).
+    "uses_settings": ["profile", "branding", "regional", "tax", "sending", "roles"],
 }
 
 ASGIApp = Callable[[MutableMapping[str, Any], Any, Any], Awaitable[None]]
@@ -556,6 +558,15 @@ class Provision(BaseModel):
     account_id: Annotated[str, Field(min_length=5, max_length=40)]
 
 
+class SharedSettings(BaseModel):
+    """What `PUT /_studio/accounts/{a}/settings` carries (StudioHub's business.document)."""
+
+    model_config = ConfigDict(extra="ignore")
+    version: int
+    settings: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    mail_through_hub: bool = True
+
+
 def _hub_user(main: sqlite3.Connection, hub_id: str) -> str | None:
     row = main.execute("SELECT id FROM users WHERE hub_user_id = ?", (hub_id,)).fetchone()
     return str(row["id"]) if row else None
@@ -662,6 +673,31 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         finally:
             main.close()
         return {"users": len(people)}
+
+    @router.get("/accounts/{account}/settings", dependencies=signed)
+    def get_settings(account: str) -> dict[str, Any]:
+        """The first set of books' details, for the hub to offer when Ledger joins (§5.4)."""
+        from . import shared
+
+        main = connect(settings.database_path)
+        try:
+            account_id = account_by_name(main, account)
+            return {"settings": shared.offered(settings, main, account_id)}
+        finally:
+            main.close()
+
+    @router.put("/accounts/{account}/settings", dependencies=signed)
+    def put_settings(account: str, body: SharedSettings) -> dict[str, Any]:
+        """The hub's values: the starting point for new books, and how email is sent."""
+        from . import shared
+
+        main = connect(settings.database_path)
+        try:
+            account_id = account_by_name(main, account)
+        finally:
+            main.close()
+        ensure_account(settings, account_id, account)
+        return {"changed": shared.apply(settings, account_id, body.model_dump())}
 
     @router.get("/accounts/{account}/local-users", dependencies=signed)
     def local_users(account: str) -> dict[str, Any]:

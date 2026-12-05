@@ -66,6 +66,10 @@ def save(conn: sqlite3.Connection, values: dict[str, Any]) -> EmailSettings:
     return updated
 
 
+HUB_ROUTE: Any = None
+"""Behind StudioHub: shared.HubMail, which sends for accounts whose email goes through the hub."""
+
+
 @dataclass(frozen=True, slots=True)
 class Attachment:
     filename: str
@@ -82,7 +86,22 @@ def send(
     attachments: list[Attachment] | None = None,
     reply_to: str = "",
 ) -> str:
-    """Send one message; returns its Message-ID. Raises ProblemError with a plain reason."""
+    """Send one message; returns its Message-ID. Raises ProblemError with a plain reason.
+
+    Behind StudioHub it goes through the hub with the account's sending settings (unless the
+    owner chose Ledger's own in StudioHub), and the queue's id is returned instead."""
+    from .config import HUB_ACCOUNT
+
+    account_id = HUB_ACCOUNT.get()
+    if HUB_ROUTE is not None and HUB_ROUTE.applies(account_id):
+        from .shared import message as hub_message
+
+        sent: str = HUB_ROUTE.send(
+            account_id,
+            hub_message(to=to, subject=subject, text=text, reply_to=reply_to, attachments=attachments or [],
+                        from_name=settings.from_name),
+        )  # fmt: skip
+        return sent
     if not settings.configured:
         raise ProblemError(
             409, "email-not-set-up", "Email isn't set up", "Add your email server in Settings → Email first."

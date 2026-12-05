@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request
 from pydantic import Field, field_validator
 
 from .. import audit, money, packs, tax
-from ..deps import Db, IdempotencyKey, ReadKey, WriteKey, fingerprint, run_write
+from ..deps import Db, IdempotencyKey, ReadKey, SettingsKey, fingerprint, run_write
 from ..errors import ProblemError, not_found
 from ..schemas import IsoDate, Strict
 
@@ -117,7 +117,7 @@ def set_rate(
     body: Rate,
     request: Request,
     conn: Db,
-    key: WriteKey,
+    key: SettingsKey,
     idempotency_key: IdempotencyKey = None,
 ) -> Any:
     """Adds a rate that applies from a date, or changes one. A rate can't be changed

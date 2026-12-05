@@ -12,6 +12,8 @@ import { useSession } from './session';
 import { useTheme } from './theme';
 import { HUB } from './studio';
 
+export const SETTINGS_REASON = 'Only owners can change settings. Ask your account owner.';
+
 /** The logo. As a link it goes to the home screen. */
 export function Brand({ link = false }: { link?: boolean }) {
   const mark = (
@@ -72,6 +74,12 @@ export function AppBar() {
         {nav.map((item) =>
           'menu' in item ? (
             <Menu key={item.label} label={item.label} items={item.menu} isCurrent={isCurrent} path={path} />
+          ) : item.href === '/settings' && session.user.role !== 'owner' ? (
+            // Everyone sees Settings; only owners can open it (StudioHub design §3.5).
+            <span key={item.href} class="app-bar__link app-bar__link--disabled" aria-disabled="true" tabIndex={0}
+                  title={SETTINGS_REASON} aria-label={`Settings: ${SETTINGS_REASON}`}>
+              {item.label}
+            </span>
           ) : (
             <Link
               key={item.href}
