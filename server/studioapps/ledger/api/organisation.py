@@ -10,7 +10,7 @@ from pydantic import Field, field_validator
 
 from .. import audit, packs, titles
 from ..db import now, transaction
-from ..deps import Db, IdempotencyKey, OwnerPrincipal, ReadKey, WriteKey, fingerprint, run_write
+from ..deps import Db, IdempotencyKey, OwnerPrincipal, ReadKey, SettingsKey, WriteKey, fingerprint, run_write
 from ..errors import ProblemError
 from ..schemas import IsoDate, Strict
 
@@ -136,7 +136,7 @@ def update(
     body: OrganisationUpdate,
     request: Request,
     conn: Db,
-    key: WriteKey,
+    key: SettingsKey,
     idempotency_key: IdempotencyKey = None,
 ) -> Any:
     def action() -> tuple[int, Any]:
@@ -230,3 +230,17 @@ def set_document_titles(body: DocumentTitles, conn: Db, key: WriteKey) -> dict[s
             titles.effective(conn),
         )
     return titles.public(conn)
+
+
+@router.get("/studiohub", summary="Behind StudioHub: what comes from the hub")
+def studiohub(request: Request, _: ReadKey) -> dict[str, Any]:
+    """`hub: false` standalone. Behind the hub: whether email goes through it, and the business
+    name new books start with."""
+    from ..config import HUB_ACCOUNT
+    from ..shared import view
+
+    settings = request.app.state.settings
+    account_id = HUB_ACCOUNT.get()
+    if not settings.hub or not account_id:
+        return {"hub": False}
+    return view(settings, account_id)

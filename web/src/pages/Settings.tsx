@@ -9,6 +9,7 @@ import { Link } from '../router';
 import { useSession } from '../session';
 import { Button, Checkbox, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
 import { BASE } from '../studio';
+import { SETTINGS_REASON } from '../nav';
 
 const PERIOD_WORDS: Record<string, string> = {
   monthly: 'Monthly',
@@ -18,17 +19,60 @@ const PERIOD_WORDS: Record<string, string> = {
   annual: 'Yearly',
 };
 
+interface HubView {
+  hub: boolean;
+  mail_through_hub?: boolean;
+  business_name?: string;
+  change_url?: string;
+}
+
 export function SettingsPage() {
+  const { session } = useSession();
+  if (session.user.role !== 'owner') {
+    // The whole screen is owner-only (StudioHub design §3.5); the server checks too.
+    return (
+      <>
+        <PageHeader title="Settings" />
+        <div class="gate" role="status"><span aria-hidden="true">🔒</span> {SETTINGS_REASON}</div>
+      </>
+    );
+  }
+  return <OwnerSettings />;
+}
+
+function OwnerSettings() {
   const { org } = useOrg();
   const { session } = useSession();
+  const [hub] = useLoad(() => api<HubView>('/organisation/studiohub'));
+  const shared = hub.state === 'ready' && hub.data.hub ? hub.data : null;
   return (
     <>
       <PageHeader title="Settings" />
       <div class="settings">
+        {shared && (
+          <section class="card">
+            <h2 class="card__title">From StudioHub</h2>
+            <p>
+              Your business details, tax and sending email are kept in StudioHub. New sets of books start with them.
+              These books keep their own details below, because each set can be a different business.
+            </p>
+            <p class="locked__why"><span class="locked__hub" aria-hidden="true">◆</span>{' '}
+              <a href={shared.change_url} target="_top">Change in StudioHub</a></p>
+          </section>
+        )}
         <OrganisationCard />
         <TaxCard />
         <DocumentsCard />
-        {session.user.role === 'owner' && <EmailCard />}
+        {shared?.mail_through_hub ? (
+          <section class="card">
+            <h2 class="card__title">Email</h2>
+            <p>Quotes, invoices, statements and reminders are emailed through StudioHub, with your business's sending settings.</p>
+            <p class="locked__why"><span class="locked__hub" aria-hidden="true">◆</span> Set in StudioHub.{' '}
+              <a href={`${shared.change_url}/sending`} target="_top">Change in StudioHub</a></p>
+          </section>
+        ) : (
+          session.user.role === 'owner' && <EmailCard />
+        )}
         {org.features.tax_rates && org.tax.registered && <SalesTaxRates />}
         {session.user.role === 'owner' && <LockCard />}
         <BackupsCard owner={session.user.role === 'owner'} />

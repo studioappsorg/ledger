@@ -51,11 +51,15 @@ log = logging.getLogger("studioapps.ledger")
 def run_schedules(settings: Settings) -> int:
     """Make the repeating invoices and bills that have come due, in every set of books."""
     from . import repeats
+    from .config import HUB_ACCOUNT
     from .entities import entity_ids
 
     main = connect(settings.database_path)
     try:
         ids = entity_ids(main)
+        owners = {
+            r["id"]: r["account_id"] for r in main.execute("SELECT id, account_id FROM entities")
+        } if ids else {}  # fmt: skip
     finally:
         main.close()
     made = 0
@@ -64,6 +68,7 @@ def run_schedules(settings: Settings) -> int:
         if not book.database_path.exists():
             continue
         conn = connect(book.database_path)
+        scope = HUB_ACCOUNT.set(owners.get(entity_id) if settings.hub else None)
         try:
             made += len(
                 repeats.run_due(conn, audit_log.SYSTEM, date.today().isoformat(), book.attachments_dir)
@@ -71,6 +76,7 @@ def run_schedules(settings: Settings) -> int:
         except Exception:  # one set of books going wrong mustn't stop the others
             log.exception("Repeating documents failed for %s", entity_id)
         finally:
+            HUB_ACCOUNT.reset(scope)
             conn.close()
     return made
 
@@ -109,9 +115,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
             load_names(settings)
             threading.Thread(target=report_started, args=(settings,), daemon=True).start()
+            from . import mailer, shared
+
+            mailer.HUB_ROUTE = shared.HubMail(settings)
+            stop = threading.Event()
+            if settings.scheduler:  # the business details from the hub, and email waiting to go
+                threading.Thread(
+                    target=shared.keep_current, args=(settings, mailer.HUB_ROUTE, stop), daemon=True
+                ).start()
         yield
         if task:
             task.cancel()
+        if settings.hub:
+            stop.set()
+            mailer.HUB_ROUTE = None
 
     if settings.hub:
         return _behind_hub(settings, lifespan)

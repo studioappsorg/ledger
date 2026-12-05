@@ -168,6 +168,19 @@ WriteKey = Annotated[ApiKey, Depends(require("write"))]
 IdempotencyKey = Annotated[str | None, Header(alias="Idempotency-Key", max_length=200)]
 
 
+def require_settings(key: WriteKey) -> ApiKey:
+    """Settings (StudioHub design §3.5): people must own the books; scripts need a key that
+    can write. Behind StudioHub and standalone alike."""
+    if key.kind == "user" and key.role != "owner":
+        raise ProblemError(
+            403, "forbidden", "Only owners can change settings", "Ask the owner of these books."
+        )
+    return key
+
+
+SettingsKey = Annotated[ApiKey, Depends(require_settings)]
+
+
 # ---------------------------------------------------------------------------
 # Writes
 
