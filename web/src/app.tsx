@@ -21,6 +21,23 @@ type State =
   | { kind: 'login'; status: AuthStatus | null }
   | { kind: 'app'; session: Session };
 
+/** A link from StudioHub's Home says which books it's about (?books=…): open those first. */
+async function openLinkedBooks(session: Session): Promise<Session> {
+  const params = new URLSearchParams(location.search);
+  const wanted = params.get('books');
+  if (!wanted) return session;
+  params.delete('books');
+  const rest = params.toString();
+  history.replaceState(history.state, '', location.pathname + (rest ? `?${rest}` : '') + location.hash);
+  if (wanted === session.entity_id || !session.entities.some((e) => e.id === wanted)) return session;
+  setCsrfToken(session.csrf_token);
+  try {
+    return await api<Session>(`/entities/${encodeURIComponent(wanted)}/open`, 'POST');
+  } catch {
+    return session;
+  }
+}
+
 export function App() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const path = usePath();
@@ -41,7 +58,7 @@ export function App() {
       .then((status) => {
         if (status.hub && !status.user) setState({ kind: 'error', message: 'Open Ledger from StudioHub.' });
         else if (status.setup_required) setState({ kind: 'setup' });
-        else if (status.user) signedIn(status.user);
+        else if (status.user) void openLinkedBooks(status.user).then(signedIn);
         else setState({ kind: 'login', status });
       })
       .catch((error: unknown) => setState({ kind: 'error', message: describe(error) }));
