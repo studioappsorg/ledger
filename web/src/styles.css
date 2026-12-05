@@ -144,13 +144,13 @@ a.brand--link:hover .brand__accent { text-decoration: underline; }
 
 /* ---- Login and setup --------------------------------------------------- */
 
-.auth { display: grid; place-items: center; min-height: 100vh; padding: 24px; }
+.auth { display: grid; place-items: center; min-height: calc(100dvh - var(--studiohub-bar, 0px)); padding: 24px; }
 .auth__card { display: flex; flex-direction: column; gap: 16px; width: min(420px, 100%); padding: 32px; }
 .auth__card h1 { font-size: 22px; letter-spacing: -0.3px; }
 
 /* ---- Signed-in layout -------------------------------------------------- */
 
-.shell { display: flex; flex-direction: column; min-height: 100vh; }
+.shell { display: flex; flex-direction: column; min-height: calc(100dvh - var(--studiohub-bar, 0px)); }
 
 /* The app bar: logo, sections, setup reminder and account, across the top of every screen. */
 .app-bar {
@@ -393,7 +393,7 @@ textarea.code {
 
 /* The bars and any notices take what they need; the panels and preview always fill the
    rest of the window's height, whatever is in them. */
-.editor { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+.editor { display: flex; flex-direction: column; height: 100vh; height: calc(100dvh - var(--studiohub-bar, 0px)); overflow: hidden; }
 .editor > * { flex: none; }
 .editor > .editor__body { flex: 1 1 auto; }
 
@@ -713,7 +713,7 @@ a.btn--primary { color: #fff; }
   .workspace > .content { margin: 0 auto; padding-left: 32px; padding-right: 32px; }
   .home-needs { display: none; }
   .side-panel, .workspace > .splitter, .splitter-gap {
-    position: sticky; top: var(--bar-height, 49px); height: calc(100vh - var(--bar-height, 49px));
+    position: sticky; top: var(--bar-height, 49px); height: calc(100dvh - var(--studiohub-bar, 0px) - var(--bar-height, 49px));
   }
   .side-panel {
     display: flex; flex-direction: column; min-width: 0; font-size: 14px; background: var(--ui-surface);
@@ -811,7 +811,7 @@ a.btn--primary { color: #fff; }
 @media (max-width: 720px) { .inbox-card { grid-template-columns: 1fr; } }
 
 /* The design editor */
-.designer { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; background: var(--ui-bg); }
+.designer { display: flex; flex-direction: column; height: 100vh; height: calc(100dvh - var(--studiohub-bar, 0px)); overflow: hidden; background: var(--ui-bg); }
 .designer__bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--ui-border); background: var(--ui-surface); flex-wrap: wrap; }
 .designer__bar .brand { font-size: 16px; }
 .designer__back { font-weight: 600; text-decoration: none; white-space: nowrap; }
