@@ -56,6 +56,7 @@ from .accounts import SESSION_COOKIE, SESSION_LIFETIME
 from .config import ACCOUNT_NAME, HUB_ACCOUNT, HUB_ACCOUNT_NAMES, HUB_SLUG, Settings
 from .db import connect, now, transaction
 from .errors import PROBLEM_BASE, ProblemError, not_found
+from .home import STATS as HOME_STATS
 from .ids import new_id
 from .twofactor import TRUST_COOKIE
 
@@ -84,6 +85,17 @@ MANIFEST: dict[str, Any] = {
     "api_paths": ["/api/v1/"],
     # Contract 2: the shared business settings it uses (StudioHub-Functional-Design.md §5).
     "uses_settings": ["profile", "branding", "regional", "tax", "sending", "roles"],
+    # Contract 2: StudioHub's Home (design §7): figures, things needing attention, activity.
+    "stats": [{**s, "link": f"/{HUB_SLUG}{s['link']}"} for s in HOME_STATS],
+    "attention": True,
+    "events": [
+        {
+            "type": "invoice.paid",
+            "summary": "Invoice {number} paid by {customer.name}",
+            "feed": True,
+            "roles": ["owner", "bookkeeper", "accountant"],
+        },
+    ],
 }
 
 ASGIApp = Callable[[MutableMapping[str, Any], Any, Any], Awaitable[None]]
@@ -717,6 +729,41 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         finally:
             main.close()
         return {"users": len(people)}
+
+    @router.get("/accounts/{account}/stats", dependencies=signed)
+    def get_stats(account: str) -> dict[str, Any]:
+        """Figures for StudioHub's Home: the account's books added up."""
+        from . import home
+
+        main = main_db()
+        try:
+            return {"stats": home.stats(settings, main, account_by_name(main, account))}
+        finally:
+            main.close()
+
+    @router.get("/accounts/{account}/attention")
+    def get_attention(
+        account: str,
+        user: str = "",
+        claims: dict[str, Any] = Depends(hub_call),  # noqa: B008  (a closure: Annotated can't name it)
+    ) -> dict[str, Any]:
+        """What needs this person's attention, only in books they belong to. The token carries
+        who's asking and their role, so it's the hub's word for both."""
+        from . import home
+
+        hub_id = str(claims.get("user") or "")
+        if not hub_id or (user and user != hub_id):
+            raise ProblemError(400, "no-user", "Whose attention?", "The token names no person.")
+        main = main_db()
+        try:
+            account_id = account_by_name(main, account)
+            local_id = _hub_user(main, hub_id)
+            if local_id is None:
+                return {"items": []}
+            role = _role(str(claims.get("role") or "bookkeeper"))
+            return {"items": home.attention(settings, main, account_id, local_id, role, settings.base_path)}
+        finally:
+            main.close()
 
     @router.get("/accounts/{account}/settings", dependencies=signed)
     def get_settings(account: str) -> dict[str, Any]:

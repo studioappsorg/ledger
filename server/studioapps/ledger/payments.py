@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from . import audit, documents, ledger, money
@@ -110,7 +111,37 @@ def record(
     audit.record(
         conn, actor, "payment.create", "payment", payment_id, after=public(conn, load(conn, payment_id))
     )
+    if money_in:
+        _report_paid(conn, payment_id, [a.document_id for a in allocations])
     return payment_id
+
+
+def _report_paid(conn: sqlite3.Connection, payment_id: str, document_ids: list[str]) -> None:
+    """Invoices this payment paid off, for StudioHub's activity feed (behind the hub only)."""
+    from . import hubevents
+
+    database = Path(conn.execute("PRAGMA database_list").fetchone()[2])
+    for document_id in document_ids:
+        row = conn.execute(
+            "SELECT d.*, c.name AS contact_name FROM documents d JOIN contacts c ON c.id = d.contact_id"
+            " WHERE d.id = ? AND d.kind = 'invoice'",
+            (document_id,),
+        ).fetchone()
+        if row is None or documents.balance(conn, row) > 0:
+            continue
+        org = conn.execute("SELECT currency FROM organisation WHERE id = 1").fetchone()
+        hubevents.emit(
+            "invoice.paid",
+            f"{payment_id}:{document_id}",
+            {
+                "number": documents.number_of(row),
+                "customer": {"name": row["contact_name"]},
+                "total": money.format(row["total"]),
+                "currency": org["currency"] if org else None,
+            },
+            link=f"/invoices/{document_id}",
+            saved=(database, "SELECT 1 FROM payments WHERE id = ? AND voided_at IS NULL", (payment_id,)),
+        )
 
 
 def void(conn: sqlite3.Connection, actor: Principal, payment_id: str, date: str) -> None:

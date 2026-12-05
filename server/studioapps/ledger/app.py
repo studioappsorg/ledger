@@ -119,6 +119,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
             load_names(settings)
             threading.Thread(target=report_started, args=(settings,), daemon=True).start()
+            from . import hubevents
+
+            hubevents.configure(settings)
             from . import mailer, shared
 
             mailer.HUB_ROUTE = shared.HubMail(settings)
