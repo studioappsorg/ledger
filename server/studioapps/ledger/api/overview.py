@@ -27,3 +27,11 @@ def contact_summary(contact_id: str, conn: Db, _: ReadKey) -> dict[str, Any]:
     if not conn.execute("SELECT 1 FROM contacts WHERE id = ?", (contact_id,)).fetchone():
         raise not_found("Contact", contact_id)
     return overview.contact_summary(conn, contact_id)
+
+
+@router.get("/search", summary="Find documents, contacts and items in the open books")
+def search(conn: Db, _: ReadKey, q: str = "", limit: int = 8) -> dict[str, Any]:
+    """The same search StudioHub's search everywhere uses, in the books that are open."""
+    from .. import search as finding
+
+    return {"results": finding.find(conn, q[:100], max(1, min(limit, 20)))}

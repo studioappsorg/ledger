@@ -88,6 +88,7 @@ MANIFEST: dict[str, Any] = {
     # Contract 2: StudioHub's Home (design §7): figures, things needing attention, activity.
     "stats": [{**s, "link": f"/{HUB_SLUG}{s['link']}"} for s in HOME_STATS],
     "attention": True,
+    "search": True,
     "events": [
         {
             "type": "invoice.paid",
@@ -762,6 +763,32 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
                 return {"items": []}
             role = _role(str(claims.get("role") or "bookkeeper"))
             return {"items": home.attention(settings, main, account_id, local_id, role, settings.base_path)}
+        finally:
+            main.close()
+
+    @router.get("/accounts/{account}/search")
+    def get_search(
+        account: str,
+        q: str = "",
+        user: str = "",
+        limit: int = 8,
+        claims: dict[str, Any] = Depends(hub_call),  # noqa: B008  (a closure: Annotated can't name it)
+    ) -> dict[str, Any]:
+        """StudioHub's search everywhere: only in books this person belongs to."""
+        from . import search
+
+        hub_id = str(claims.get("user") or "")
+        if not hub_id or (user and user != hub_id):
+            raise ProblemError(400, "no-user", "Whose search?", "The token names no person.")
+        main = main_db()
+        try:
+            account_id = account_by_name(main, account)
+            local_id = _hub_user(main, hub_id)
+            if local_id is None or not q.strip():
+                return {"results": []}
+            found = search.for_person(settings, main, account_id, local_id, q[:100], max(1, min(limit, 20)),
+                                      settings.base_path)  # fmt: skip
+            return {"results": found}
         finally:
             main.close()
 
