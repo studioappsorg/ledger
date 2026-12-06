@@ -503,10 +503,10 @@ class HubKeys:
     def __init__(self, hub_url: str) -> None:
         self.hub_url = hub_url
         self.keys: dict[str, Ed25519PublicKey] = {}
-        self._fetched_at = 0.0
+        self._fetched_at: float | None = None  # never yet: monotonic() counts from boot
 
     def key(self, kid: str) -> Ed25519PublicKey | None:
-        if kid not in self.keys and time.monotonic() - self._fetched_at > 60:
+        if kid not in self.keys and (self._fetched_at is None or time.monotonic() - self._fetched_at > 60):
             self._fetched_at = time.monotonic()
             try:
                 document = _get_json(f"{self.hub_url}/.well-known/jwks.json")
