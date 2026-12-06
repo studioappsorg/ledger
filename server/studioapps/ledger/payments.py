@@ -123,21 +123,33 @@ def _report_paid(conn: sqlite3.Connection, payment_id: str, document_ids: list[s
     database = Path(conn.execute("PRAGMA database_list").fetchone()[2])
     for document_id in document_ids:
         row = conn.execute(
-            "SELECT d.*, c.name AS contact_name FROM documents d JOIN contacts c ON c.id = d.contact_id"
-            " WHERE d.id = ? AND d.kind = 'invoice'",
+            "SELECT d.*, c.name AS contact_name, c.email AS contact_email FROM documents d"
+            " JOIN contacts c ON c.id = d.contact_id WHERE d.id = ? AND d.kind = 'invoice'",
             (document_id,),
         ).fetchone()
         if row is None or documents.balance(conn, row) > 0:
             continue
         org = conn.execute("SELECT currency FROM organisation WHERE id = 1").fetchone()
+        paid_on = conn.execute("SELECT date FROM payments WHERE id = ?", (payment_id,)).fetchone()
+        who = {"id": row["contact_id"], "name": row["contact_name"], "email": row["contact_email"] or ""}
         hubevents.emit(
             "invoice.paid",
             f"{payment_id}:{document_id}",
             {
+                # For automations (contract 2): {{event.email}}, {{event.customer.name}}, {{event.amount}}…
+                "invoice_id": document_id,
                 "number": documents.number_of(row),
-                "customer": {"name": row["contact_name"]},
+                "customer": who,
+                "contact": who,
+                "email": who["email"],
                 "total": money.format(row["total"]),
+                "amount": row["total"] / 100,
                 "currency": org["currency"] if org else None,
+                "date": row["date"],
+                "paid_on": paid_on["date"] if paid_on else None,
+                "reference": row["reference"],
+                "payment_id": payment_id,
+                "books": database.parent.name if database.parent.name.startswith("ent_") else None,
             },
             link=f"/invoices/{document_id}",
             saved=(database, "SELECT 1 FROM payments WHERE id = ? AND voided_at IS NULL", (payment_id,)),

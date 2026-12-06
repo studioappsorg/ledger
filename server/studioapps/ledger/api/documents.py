@@ -104,6 +104,72 @@ def _open_date(conn: sqlite3.Connection, preferred: str) -> str:
     return preferred if lock is None or preferred > lock else Date.today().isoformat()
 
 
+def email_document(
+    conn: sqlite3.Connection,
+    actor: Any,
+    kind: documents.Kind,
+    data: dict[str, Any],
+    *,
+    to: str | None,
+    subject: str | None,
+    message: str | None,
+    files_dir: Any,
+) -> tuple[str, str]:
+    """Email a document's PDF to its contact (or `to`). Returns (address, message id). The
+    caller marks it sent (`mark_sent`). Used by the API and by StudioHub's `invoice.send`."""
+    row = documents.load(conn, kind, data["id"])
+    if kind.posts and row["status"] != "approved":
+        raise ProblemError(409, "not-approved", "Approve it first", "Only approved documents can be sent.")
+    if row["status"] == "void":
+        raise ProblemError(409, "void", "It's void", None)
+    address = to or data["contact"]["email"]
+    if not address:
+        raise ProblemError(422, "no-email", "No email address", "Add an email address to the contact first.")
+    org = conn.execute("SELECT name, email FROM organisation WHERE id = 1").fetchone()
+    heading = pdf.title(conn, kind)
+    subject = subject or f"{heading} {data['number']} from {org['name']}"
+    if message:
+        text = message
+    elif kind.name == "quote":
+        text = (
+            f"Hi {data['contact']['name']},\n\nPlease find our quote {data['number']} attached,"
+            f" for {data['total']}.\n\nThank you,\n{org['name']}"
+        )
+    elif kind.sign > 0:
+        text = (
+            f"Hi {data['contact']['name']},\n\nPlease find {heading.lower()} {data['number']} attached."
+            f" {data['balance']} is due by {data.get('due_date')}.\n\nThank you,\n{org['name']}"
+        )
+    else:
+        text = (
+            f"Hi {data['contact']['name']},\n\nPlease find {heading.lower()} {data['number']}"
+            f" attached.\n\n{org['name']}"
+        )
+    message_id = mailer.send(
+        mailer.get(conn),
+        to=address,
+        subject=subject,
+        text=text,
+        attachments=[mailer.Attachment(f"{data['number']}.pdf", pdf.render(conn, data, files_dir=files_dir))],
+        reply_to=org["email"],
+    )
+    return address, message_id
+
+
+def mark_sent(
+    conn: sqlite3.Connection, actor: Any, kind: documents.Kind, document_id: str, to: str, message_id: str
+) -> None:
+    """Call inside a transaction, once the email has gone."""
+    row = documents.load(conn, kind, document_id)
+    new_status = "sent" if kind.name == "quote" and row["status"] == "draft" else row["status"]
+    conn.execute(
+        "UPDATE documents SET sent_at = ?, status = ? WHERE id = ?", (now(), new_status, document_id)
+    )
+    audit.record(
+        conn, actor, f"{kind.name}.send", kind.name, document_id, after={"to": to, "message_id": message_id}
+    )
+
+
 def _add_send(
     router: APIRouter,
     kind: documents.Kind,
@@ -114,64 +180,12 @@ def _add_send(
     def send(document_id: str, body: SendIn, request: Request, conn: Db, key: WriteKey) -> dict[str, Any]:
         """Emails the PDF to the contact (or `to`). Drafts can't be sent, except quotes."""
         data = view(conn, document_id)
-        row = documents.load(conn, kind, document_id)
-        if kind.posts and row["status"] != "approved":
-            raise ProblemError(
-                409, "not-approved", "Approve it first", "Only approved documents can be sent."
-            )
-        if row["status"] == "void":
-            raise ProblemError(409, "void", "It's void", None)
-        to = str(body.to) if body.to else data["contact"]["email"]
-        if not to:
-            raise ProblemError(
-                422, "no-email", "No email address", "Add an email address to the contact first."
-            )
-        org = conn.execute("SELECT name, email FROM organisation WHERE id = 1").fetchone()
-        heading = pdf.title(conn, kind)
-        subject = body.subject or f"{heading} {data['number']} from {org['name']}"
-        if body.message:
-            text = body.message
-        elif kind.name == "quote":
-            text = (
-                f"Hi {data['contact']['name']},\n\nPlease find our quote {data['number']} attached,"
-                f" for {data['total']}.\n\nThank you,\n{org['name']}"
-            )
-        elif kind.sign > 0:
-            text = (
-                f"Hi {data['contact']['name']},\n\nPlease find {heading.lower()} {data['number']} attached."
-                f" {data['balance']} is due by {data.get('due_date')}.\n\nThank you,\n{org['name']}"
-            )
-        else:
-            text = (
-                f"Hi {data['contact']['name']},\n\nPlease find {heading.lower()} {data['number']}"
-                f" attached.\n\n{org['name']}"
-            )
-        message_id = mailer.send(
-            mailer.get(conn),
-            to=to,
-            subject=subject,
-            text=text,
-            attachments=[
-                mailer.Attachment(
-                    f"{data['number']}.pdf",
-                    pdf.render(conn, data, files_dir=current_book(request).attachments_dir),
-                )
-            ],
-            reply_to=org["email"],
-        )
+        to, message_id = email_document(
+            conn, key, kind, data, to=str(body.to) if body.to else None, subject=body.subject,
+            message=body.message, files_dir=current_book(request).attachments_dir,
+        )  # fmt: skip
         with transaction(conn):
-            new_status = "sent" if kind.name == "quote" and row["status"] == "draft" else row["status"]
-            conn.execute(
-                "UPDATE documents SET sent_at = ?, status = ? WHERE id = ?", (now(), new_status, document_id)
-            )
-            audit.record(
-                conn,
-                key,
-                f"{kind.name}.send",
-                kind.name,
-                document_id,
-                after={"to": to, "message_id": message_id},
-            )
+            mark_sent(conn, key, kind, document_id, to, message_id)
         return view(conn, document_id)
 
 

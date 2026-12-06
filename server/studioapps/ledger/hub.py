@@ -53,6 +53,7 @@ from starlette.concurrency import run_in_threadpool
 from . import __version__
 from .accounts import ROLES as BOOK_ROLES
 from .accounts import SESSION_COOKIE, SESSION_LIFETIME
+from .automation import MANIFEST_ACTIONS, PAID_EXAMPLE
 from .config import ACCOUNT_NAME, HUB_ACCOUNT, HUB_ACCOUNT_NAMES, HUB_SLUG, Settings
 from .db import connect, now, transaction
 from .errors import PROBLEM_BASE, ProblemError, not_found
@@ -95,8 +96,11 @@ MANIFEST: dict[str, Any] = {
             "summary": "Invoice {number} paid by {customer.name}",
             "feed": True,
             "roles": ["owner", "bookkeeper", "accountant"],
+            "example": PAID_EXAMPLE,
         },
     ],
+    # Contract 2: what StudioHub's automations can ask Ledger to do (automation.py).
+    "actions": MANIFEST_ACTIONS,
 }
 
 ASGIApp = Callable[[MutableMapping[str, Any], Any, Any], Awaitable[None]]
@@ -816,6 +820,50 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
             main.close()
         ensure_account(settings, account_id, account)
         return {"changed": shared.apply(settings, account_id, body.model_dump())}
+
+    @router.post("/accounts/{account}/actions/{action}")
+    def do_action(
+        account: str,
+        action: str,
+        body: dict[str, Any],
+        idempotency_key: Annotated[str, Header()] = "",
+        claims: dict[str, Any] = Depends(hub_call),  # noqa: B008  (a closure: Annotated can't name it)
+    ) -> dict[str, Any]:
+        """An automation step (design §6.2): automation.py, in one set of books, once per
+        Idempotency-Key. `books` in the input picks them; otherwise the account's first."""
+        from . import home, hubactions
+        from .automation import ACTIONS, Where
+
+        do = ACTIONS.get(action)
+        if do is None:
+            raise ProblemError(404, "no-action", f"Ledger has no action {action!r}", None)
+        main = main_db()
+        try:
+            account_id = account_by_name(main, account)
+            books = home._books(settings, main, account_id)
+        finally:
+            main.close()
+        wanted = str(body.get("books") or "")
+        entity = (
+            next((b for b in books if b["id"] == wanted), None) if wanted else (books[0] if books else None)
+        )
+        if entity is None:
+            raise (
+                hubactions.missing("set of books", wanted)
+                if wanted
+                else ProblemError(422, "no-books", "This account has no books yet", None)
+            )
+        book = settings.book(entity["id"], account_id)
+        where = Where(entity["id"], book.attachments_dir, settings.base_path)
+        reset = HUB_ACCOUNT.set(account_id)
+        conn = connect(book.database_path)
+        try:
+            return hubactions.perform(
+                conn, idempotency_key, action, body, lambda c, given: do(c, given, where), claims
+            )
+        finally:
+            conn.close()
+            HUB_ACCOUNT.reset(reset)
 
     @router.get("/accounts/{account}/local-users", dependencies=signed)
     def local_users(account: str) -> dict[str, Any]:
