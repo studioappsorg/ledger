@@ -80,6 +80,10 @@ def emit(
         "data": data,
         "link": link or None,
     }
+    from .hubactions import caused_by
+
+    if caused_by():  # an automation's step led to this: the hub stops loops with it
+        body["caused_by"] = caused_by()
 
     def deliver() -> None:
         time.sleep(SAVED_WAIT)
