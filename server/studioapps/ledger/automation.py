@@ -6,16 +6,21 @@ payments), recorded in the audit log as "By automation: {name}". Called once per
 Idempotency-Key (hubactions.py), so a retry never makes a second invoice or payment.
 
 - `invoice.create`: an invoice for a customer found by email (or made), approved so it has
-  its number, unless `approve` is false. With `paid: true` it's also paid in full.
+  its number, unless `approve` is false. With `paid: true` it's also paid in full, so a booking
+  and its payment can happen in one run. `source` says what was sold (a Timekeeper booking, a
+  sale on a site): it stays on the invoice and comes back with `invoice.paid`.
 - `invoice.send`: email the invoice's PDF to the customer (or `to`).
 - `payment.record`: money in against an invoice, all that's owing unless `amount` is given.
 
-An invoice paid off by an action is still told to the hub as `invoice.paid`, carrying the run
-as `caused_by`, so a loop between automations stops.
+Payments live only here: other apps (Timekeeper, Pages) never keep them. "Booking paid" is
+`invoice.paid` with `source.app` "timekeeper". An invoice paid off by an action is still told
+to the hub as `invoice.paid`, carrying the run as `caused_by`, so a loop between automations
+stops.
 """
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -78,12 +83,32 @@ MANIFEST_ACTIONS: list[dict[str, Any]] = [
                 "reference": {"type": "string", "maxLength": 100},
                 "notes": {"type": "string", "maxLength": 2000},
                 "amounts": {"type": "string", "enum": ["exclusive", "inclusive"]},
+                "source": {
+                    "type": "object",
+                    "description": "Where the sale came from, e.g. the booking: carried on invoice.paid",
+                    "required": ["app", "id"],
+                    "properties": {
+                        "app": {"type": "string", "minLength": 1, "maxLength": 40},
+                        "id": {"type": "string", "minLength": 1, "maxLength": 100},
+                        "name": {"type": "string", "maxLength": 200},
+                    },
+                },
                 "approve": {"type": "boolean"},
                 "paid": {"type": "boolean"},
                 "bank_account": {"type": "string", "maxLength": 40},
             },
         },
-        "returns": ["invoice_id", "number", "status", "total", "balance", "contact_id", "url", "books"],
+        "returns": [
+            "invoice_id",
+            "number",
+            "status",
+            "total",
+            "balance",
+            "contact_id",
+            "url",
+            "books",
+            "source",
+        ],
         "roles": WRITERS,
     },
     {
@@ -139,6 +164,7 @@ PAID_EXAMPLE: dict[str, Any] = {
     "reference": "Order 1001",
     "payment_id": "pay_01JEXAMPLE0000000000000000",
     "books": "ent_01JEXAMPLE0000000000000000",
+    "source": {"app": "timekeeper", "id": "bkg_01JEXAMPLE0000000000000000", "name": "Massage, 60 minutes"},
 }
 
 
@@ -266,6 +292,7 @@ def _out(conn: sqlite3.Connection, where: Where, invoice_id: str) -> dict[str, A
         "contact_id": data["contact"]["id"],
         "url": f"{where.base_path}/invoices/{invoice_id}?books={where.entity_id}",
         "books": where.entity_id,
+        "source": data.get("source") or {},
     }
 
 
@@ -278,6 +305,17 @@ def _pay(
         contact_id=row["contact_id"], reference=_text(given, "reference", 100),
         allocations=[payments.Allocation(row["id"], cents)],
     )  # fmt: skip
+
+
+def _source(given: dict[str, Any]) -> dict[str, str]:
+    """Where the sale came from (a booking, an order): kept on the invoice, told with invoice.paid."""
+    raw = given.get("source")
+    if not isinstance(raw, dict):
+        return {}
+    app, ident = _text(raw, "app", 40), _text(raw, "id", 100)
+    if not (app and ident):
+        raise ProblemError(422, "bad-source", "A source needs the app and the id of what was sold")
+    return {"app": app, "id": ident, **({"name": _text(raw, "name")} if _text(raw, "name") else {})}
 
 
 def invoice_create(conn: sqlite3.Connection, given: dict[str, Any], where: Where) -> dict[str, Any]:
@@ -296,6 +334,9 @@ def invoice_create(conn: sqlite3.Connection, given: dict[str, Any], where: Where
         reference=_text(given, "reference", 100), inclusive=given.get("amounts") == "inclusive",
         notes=_text(given, "notes", 2000), lines=_lines(conn, given),
     )  # fmt: skip
+    source = _source(given)
+    if source:
+        conn.execute("UPDATE documents SET source = ? WHERE id = ?", (json.dumps(source), invoice_id))
     if given.get("approve", True) or given.get("paid"):
         documents.approve(conn, who, INVOICE, invoice_id)
     if given.get("paid"):

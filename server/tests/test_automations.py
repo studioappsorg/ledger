@@ -147,3 +147,35 @@ def test_new_books_have_no_invoices_from_elsewhere(client: TestClient, sample: s
     made = act(client, "invoice.create", {**INVOICE, "books": other}, "run_01:1")
     # Fresh books have no chart of accounts yet, so there's nothing to post to.
     assert made.status_code == 422
+
+
+def test_booking_and_paying_in_one_run(
+    client: TestClient,  # noqa: F811
+    sample: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Timekeeper keeps no payments: a booking's invoice is made here, paid here, and its
+    `source` says which booking, so "booking paid" is invoice.paid with source.app timekeeper."""
+    sent: list[dict[str, Any]] = []
+    done = threading.Event()
+
+    def capture(body: dict[str, Any]) -> None:
+        sent.append(body)
+        if body["data"].get("source"):
+            done.set()
+
+    monkeypatch.setattr(hubevents, "send", capture)
+    monkeypatch.setattr(hubevents, "SAVED_WAIT", 0.05)
+    source = {"app": "timekeeper", "id": "bkg_01JBOOKING00000000000000", "name": "Massage, 60 minutes"}
+    made = act(
+        client, "invoice.create", {**INVOICE, "paid": True, "source": source}, "run_09:2", run="run_09"
+    )
+    assert made.status_code == 200, made.text
+    assert made.json()["status"] == "paid" and made.json()["source"] == source
+    assert done.wait(5)
+    event = next(e for e in sent if e["data"].get("invoice_id") == made.json()["invoice_id"])
+    assert event["data"]["source"] == source and event["caused_by"] == "run_09"
+    found = client.get(f"{BASE}/invoices/{made.json()['invoice_id']}", headers=person(write=False)).json()
+    assert found["source"] == source
+    bad = act(client, "invoice.create", {**INVOICE, "source": {"app": "timekeeper"}}, "run_10:1")
+    assert bad.status_code == 422

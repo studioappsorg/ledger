@@ -547,6 +547,7 @@ def public(conn: sqlite3.Connection, row: sqlite3.Row, today: str | None = None)
         "total": money.format(row["total"]),
         "notes": row["notes"],
         "related_id": row["related_id"],
+        "source": json.loads(row["source"] or "{}"),
         "entry_id": row["entry_id"],
         "approved_at": row["approved_at"],
         "sent_at": row["sent_at"],

@@ -8,6 +8,7 @@ receivable and payable accounts always equal what's owing on open documents.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
@@ -150,6 +151,9 @@ def _report_paid(conn: sqlite3.Connection, payment_id: str, document_ids: list[s
                 "reference": row["reference"],
                 "payment_id": payment_id,
                 "books": database.parent.name if database.parent.name.startswith("ent_") else None,
+                # What was sold, when another app made the invoice: "booking paid" is source.app
+                # "timekeeper" (Ledger keeps every payment).
+                "source": json.loads(row["source"] or "{}"),
             },
             link=f"/invoices/{document_id}",
             saved=(database, "SELECT 1 FROM payments WHERE id = ? AND voided_at IS NULL", (payment_id,)),
