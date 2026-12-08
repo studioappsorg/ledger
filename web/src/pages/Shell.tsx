@@ -9,7 +9,7 @@ import { Overdue } from '../chasing';
 
 import { Opening } from './Opening';
 import type { JSX } from 'preact';
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { api, type Organisation } from '../api';
 import { kindByPath, type KindInfo } from '../docs';
 import { NoBooks } from '../entities';
@@ -97,6 +97,7 @@ export function Shell() {
 
 function Books() {
   const path = usePath();
+  const main = useRef<HTMLElement>(null);
   const [org, setOrg] = useState<Organisation | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,6 +108,9 @@ function Books() {
   useEffect(() => {
     refresh().catch((e: unknown) => setError(describe(e)));
   }, [refresh]);
+
+  // On a desktop this part scrolls, not the window, so a new page starts at its top.
+  useEffect(() => main.current?.scrollTo(0, 0), [path]);
 
   if (error) {
     return (
@@ -143,7 +147,7 @@ function Books() {
         <AppBar />
         <SampleBanner />
         <SidePanels path={path}>
-          <main class="content">{page ?? <NotFound />}</main>
+          <main class="content" ref={main}><div class="content__page">{page ?? <NotFound />}</div></main>
         </SidePanels>
       </div>
     </OrgContext.Provider>
