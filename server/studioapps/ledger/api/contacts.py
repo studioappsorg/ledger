@@ -100,13 +100,7 @@ def list_contacts(
     if kind:
         conditions.append("kind IN (?, 'both')")
         params.append(kind)
-    if page.after:
-        conditions.append("id < ?")
-        params.append(page.after)
-    where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
-    rows = conn.execute(
-        f"SELECT * FROM contacts{where} ORDER BY id DESC LIMIT ?", (*params, page.limit + 1)
-    ).fetchall()
+    rows = page.fetch(conn, "contacts", conditions, params, reading="name COLLATE NOCASE, id")
     return page.result([public(row) for row in rows])
 
 

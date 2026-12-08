@@ -64,13 +64,7 @@ def list_payments(
         if value:
             conditions.append(clause)
             params.append(value)
-    if page.after:
-        conditions.append("id < ?")
-        params.append(page.after)
-    where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
-    rows = conn.execute(
-        f"SELECT * FROM payments{where} ORDER BY id DESC LIMIT ?", (*params, page.limit + 1)
-    ).fetchall()
+    rows = page.fetch(conn, "payments", conditions, params, reading="date DESC, id DESC")
     return page.result([payments.public(conn, row) for row in rows])
 
 

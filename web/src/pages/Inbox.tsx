@@ -3,6 +3,7 @@
  * enter it as a bill, file it with something already recorded, or put it aside.
  */
 
+import { Pages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { api, type Doc, type Page, type Transaction } from '../api';
 import { KINDS } from '../docs';
@@ -51,8 +52,10 @@ export function Inbox() {
             );
           }
           return (
-            <div class="inbox-list">
-              {items.map((item) => <InboxCard key={item.id} item={item} onChange={refresh} />)}
+            <div>
+              <Pages items={items} row={230} head={0}>
+                {(shown) => <div class="inbox-list">{shown.map((item) => <InboxCard key={item.id} item={item} onChange={refresh} />)}</div>}
+              </Pages>
             </div>
           );
         }}
@@ -70,7 +73,7 @@ function InboxCard({ item, onChange }: { item: InboxItem; onChange: () => void }
       .then(onChange)
       .catch((e: unknown) => setError(describe(e)));
   return (
-    <article class="card inbox-card">
+    <article class="card inbox-card" data-opened={filing || undefined}>
       <FilePreview files={item.files} />
       <div class="inbox-card__body">
         <h2>{item.title || 'Untitled'}</h2>

@@ -121,7 +121,7 @@ const HOW_TO: Array<[screen: RegExp, help: HowTo]> = [
     good: ['The usual accounts are already here. Most people never change them.'],
   }],
   [/^\/settings\/users/, {
-    steps: ['Put in their name and email.', 'Choose what they can do.', 'Send the invitation.'],
+    steps: ['Press Add a login.', 'Put in their name and email.', 'Choose what they can do.'],
     good: ['An accountant can look at everything but change nothing.'],
   }],
   [/^\/settings\/designs/, {

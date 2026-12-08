@@ -274,13 +274,7 @@ def router_for(kind_name: str, path: str, tag: str) -> APIRouter:
             if value:
                 conditions.append(clause)
                 params.append(value)
-        if page.after:
-            conditions.append("id < ?")
-            params.append(page.after)
-        rows = conn.execute(
-            f"SELECT * FROM documents WHERE {' AND '.join(conditions)} ORDER BY id DESC LIMIT ?",
-            (*params, page.limit + 1),
-        ).fetchall()
+        rows = page.fetch(conn, "documents", conditions, params, reading="date DESC, id DESC")
         today = Date.today().isoformat()
         return page.result([documents.public(conn, row, today) for row in rows])
 

@@ -6,6 +6,7 @@ import { Attachments } from './Attachments';
 import { History } from '../audit';
 import { formatDay, useLabels, useMoney } from '../org';
 import { Link } from '../router';
+import { ask } from '../box';
 import { Button, describe, Loading, Notice, PageHeader, useLoad } from '../ui';
 
 interface Detail {
@@ -51,8 +52,8 @@ export function TransactionDetail({ id }: { id: string }) {
                   <Button
                     variant="danger"
                     busy={busy}
-                    onClick={() => {
-                      if (confirm('Void this? It stays on record, and a reversing entry cancels it out.'))
+                    onClick={async () => {
+                      if (await ask('Void this?', 'Void it', 'It stays on record, and a reversing entry cancels it out.'))
                         act(() => api(`/transactions/${id}/void`, 'POST', {}));
                     }}
                   >

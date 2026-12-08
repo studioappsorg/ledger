@@ -2,7 +2,7 @@
 
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { api, ApiError } from './api';
+import { ApiError } from './api';
 
 // ---------------------------------------------------------------------------
 // Data loading
@@ -36,54 +36,6 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): [Loade
   }, [...deps, version]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return [result, reload];
-}
-
-/** A list endpoint read a page at a time, with "Show more". `path` has no limit or cursor. */
-export function usePaged<T>(path: string, pageSize = 50): {
-  items: T[]; state: 'loading' | 'ready' | 'error'; error: string | null;
-  hasMore: boolean; loadingMore: boolean; more: () => void; reload: () => void;
-} {
-  const [items, setItems] = useState<T[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [error, setError] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [version, setVersion] = useState(0);
-  const url = (after: string | null) =>
-    `${path}${path.includes('?') ? '&' : '?'}limit=${pageSize}${after ? `&cursor=${encodeURIComponent(after)}` : ''}`;
-
-  useEffect(() => {
-    let current = true;
-    setState('loading');
-    api<{ data: T[]; next_cursor: string | null }>(url(null))
-      .then((page) => {
-        if (!current) return;
-        setItems(page.data);
-        setCursor(page.next_cursor);
-        setState('ready');
-      })
-      .catch((e: unknown) => {
-        if (!current) return;
-        setError(describe(e));
-        setState('error');
-      });
-    return () => {
-      current = false;
-    };
-  }, [path, version]);
-
-  const more = () => {
-    if (!cursor || loadingMore) return;
-    setLoadingMore(true);
-    api<{ data: T[]; next_cursor: string | null }>(url(cursor))
-      .then((page) => {
-        setItems((prev) => [...prev, ...page.data]);
-        setCursor(page.next_cursor);
-      })
-      .catch((e: unknown) => setError(describe(e)))
-      .finally(() => setLoadingMore(false));
-  };
-  return { items, state, error, hasMore: Boolean(cursor), loadingMore, more, reload: () => setVersion((v) => v + 1) };
 }
 
 /** A problem found before asking the server, worded for the person. */

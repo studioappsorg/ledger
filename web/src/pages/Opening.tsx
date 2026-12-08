@@ -1,6 +1,8 @@
 /** Settings → Opening balances: bringing the books across from another system. */
 
+import { Steps } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
+import { ask } from '../box';
 import { api, type Account, type Contact } from '../api';
 import { formatDay, sum, useMoney } from '../org';
 import { Link } from '../router';
@@ -115,8 +117,8 @@ export function Opening() {
                     <Button
                       variant="danger"
                       busy={busy}
-                      onClick={() => {
-                        if (!confirm('Undo the opening balances? They are reversed (kept on record), and you can enter them again.')) return;
+                      onClick={async () => {
+                        if (!(await ask('Undo the starting balances?', 'Undo', 'They are reversed (kept on record), and you can enter them again.'))) return;
                         setBusy(true);
                         setError(null);
                         api('/opening-balances', 'DELETE')
@@ -125,7 +127,7 @@ export function Opening() {
                           .finally(() => setBusy(false));
                       }}
                     >
-                      Undo opening balances
+                      Undo starting balances
                     </Button>
                   </div>
                 )}
@@ -137,7 +139,7 @@ export function Opening() {
                 )}
               </section>
             );
-          if (!owner) return <Notice>Only the owner can enter opening balances.</Notice>;
+          if (!owner) return <Notice>Only the owner can enter starting balances.</Notice>;
           return <OpeningForm onDone={reload} />;
         }}
       </Loading>
@@ -154,6 +156,8 @@ function OpeningForm({ onDone }: { onDone: () => void }) {
     ]);
     return { accounts: accounts.data, contacts: contacts.data };
   });
+  const [step, setStep] = useState(0);
+  const [only, setOnly] = useState<Account['type']>('asset');
   const [switchDate, setSwitchDate] = useState(firstOfMonth());
   const [amounts, setAmounts] = useState<Record<string, { debit: string; credit: string }>>({});
   const [invoices, setInvoices] = useState<Owing[]>([]);
@@ -199,8 +203,10 @@ function OpeningForm({ onDone }: { onDone: () => void }) {
 
         return (
           <div class="opening">
+            <Steps label="Starting balances" steps={['Start day', 'Balances', 'Owed to you', 'You owe', 'Check']} at={step} onStep={setStep} />
+            {step === 0 && (
             <section class="card">
-              <h2 class="card__title">1. The day you start</h2>
+              <h2 class="card__title">The day you start</h2>
               <label class="field opening__date">
                 <span>First day in Ledger</span>
                 <input type="date" value={switchDate} onInput={(e) => e.currentTarget.value && setSwitchDate(e.currentTarget.value)} />
@@ -211,23 +217,29 @@ function OpeningForm({ onDone }: { onDone: () => void }) {
               </label>
             </section>
 
+            )}
+            {step === 1 && (
             <section class="card">
-              <h2 class="card__title">2. The trial balance</h2>
+              <h2 class="card__title">What each account had in it</h2>
               <p class="muted small">
                 Copy each account's balance from the old system's trial balance. Leave out what customers and suppliers
                 owe ({receivable?.name ?? 'receivable'} and {payable?.name ?? 'payable'}): that comes from the lists below.
-                Missing an account? Add it in the <Link href="/settings/accounts">chart of accounts</Link> first.
+                Missing an account? Add it in the <Link href="/settings/accounts">accounts</Link> first.
               </p>
+              <div class="segmented" role="group" aria-label="Which accounts">
+                {TYPES.filter(([type]) => listed.some((a) => a.type === type)).map(([type, label]) => (
+                  <button key={type} type="button" class={only === type ? 'is-active' : ''} aria-pressed={only === type} onClick={() => setOnly(type)}>{label}</button>
+                ))}
+              </div>
               <table class="table table--plain table--compact opening__tb">
                 <thead>
                   <tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr>
                 </thead>
-                {TYPES.map(([type, label]) => {
+                {TYPES.filter(([type]) => type === only).map(([type]) => {
                   const group = listed.filter((a) => a.type === type);
                   if (!group.length) return null;
                   return (
                     <tbody key={type}>
-                      <tr class="opening__group"><th colSpan={3}>{label}</th></tr>
                       {group.map((a) => (
                         <tr key={a.id}>
                           <td>{a.code} {a.name}</td>
@@ -256,24 +268,26 @@ function OpeningForm({ onDone }: { onDone: () => void }) {
                 </tbody>
               </table>
             </section>
+            )}
 
-            <OwingList
-              title="3. Invoices customers still owe"
+            {step === 2 && <OwingList
+              title="Invoices customers still owe you"
               who="Customer"
               rows={invoices}
               onRows={setInvoices}
               names={contacts.filter((c) => c.kind !== 'supplier').map((c) => c.name)}
-            />
-            <OwingList
-              title="4. Bills you still owe"
+            />}
+            {step === 3 && <OwingList
+              title="Bills you still owe"
               who="Supplier"
               rows={bills}
               onRows={setBills}
               names={contacts.filter((c) => c.kind !== 'customer').map((c) => c.name)}
-            />
+            />}
 
+            {step === 4 && (
             <section class="card opening__check">
-              <h2 class="card__title">5. Check and bring across</h2>
+              <h2 class="card__title">Check and bring across</h2>
               <dl class="opening__totals">
                 <div><dt>Debits</dt><dd>{money(debits)}</dd></div>
                 <div><dt>Credits</dt><dd>{money(credits)}</dd></div>
@@ -292,7 +306,7 @@ function OpeningForm({ onDone }: { onDone: () => void }) {
               </p>
               <Checkbox
                 label={`Lock everything up to ${formatDay(dayBefore(switchDate))}`}
-                hint="So the opening balances can't be changed by accident."
+                hint="So the starting balances can't be changed by accident."
                 checked={lock}
                 onChecked={setLock}
               />
@@ -303,6 +317,11 @@ function OpeningForm({ onDone }: { onDone: () => void }) {
                 </Button>
               </div>
             </section>
+            )}
+            <div class="step-buttons">
+              <Button disabled={step === 0} onClick={() => setStep(step - 1)}>‹ Back</Button>
+              {step < 4 && <Button variant="primary" onClick={() => setStep(step + 1)}>Next ›</Button>}
+            </div>
           </div>
         );
       }}

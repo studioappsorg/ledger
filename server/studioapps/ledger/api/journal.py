@@ -68,13 +68,14 @@ def list_entries(
     if date_to:
         conditions.append("date <= ?")
         params.append(date_to)
-    if page.after:
-        conditions.append("number < (SELECT number FROM journal_entries WHERE id = ?)")
-        params.append(page.after)
-    where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
-    rows = conn.execute(
-        f"SELECT * FROM journal_entries{where} ORDER BY number DESC LIMIT ?", (*params, page.limit + 1)
-    ).fetchall()
+    rows = page.fetch(
+        conn,
+        "journal_entries",
+        conditions,
+        params,
+        order="number DESC",
+        after="number < (SELECT number FROM journal_entries WHERE id = ?)",
+    )
     return page.result([ledger.entry_dict(conn, row) for row in rows])
 
 

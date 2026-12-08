@@ -3,7 +3,8 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { api } from './api';
-import { describe, formatDate, usePaged } from './ui';
+import { ServerPages } from '@studioapps/ui';
+import { describe, formatDate } from './ui';
 import { BASE } from './studio';
 
 export interface AuditEntry {
@@ -214,7 +215,7 @@ export function EntryRow({ entry, showThing = true }: { entry: AuditEntry; showT
   const where = [entry.ip, device(entry.user_agent)].filter(Boolean).join(' · ');
   const hasChanges = Boolean(entry.before || entry.after);
   return (
-    <li class="audit-entry">
+    <li class="audit-entry" data-opened={open || undefined}>
       <div class="audit-entry__line">
         <span class="audit-entry__when">{formatDate(entry.at)}</span>
         <span class="audit-entry__who">
@@ -238,7 +239,8 @@ export function EntryRow({ entry, showThing = true }: { entry: AuditEntry; showT
 }
 
 /** A "History" link under a record. Nothing is loaded or shown until it's clicked. */
-export function History({ type, id }: { type: string; id: string }) {
+/** `shown`: open from the start, with no button (it has a tab of its own). */
+export function History({ type, id, shown = false }: { type: string; id: string; shown?: boolean }) {
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -254,11 +256,15 @@ export function History({ type, id }: { type: string; id: string }) {
     }
   };
 
+  useEffect(() => {
+    if (shown) toggle();
+  }, []);
+
   return (
     <div class="history">
-      <button type="button" class="link-button small history__link" aria-expanded={open} onClick={toggle}>
+      {!shown && <button type="button" class="link-button small history__link" aria-expanded={open} onClick={toggle}>
         {open ? 'Hide history' : 'History'}
-      </button>
+      </button>}
       {open && (
         <section class="card history__card" aria-label="History">
           {error && <p class="muted">{error}</p>}
@@ -288,7 +294,6 @@ export function AuditTrailReport({ from: start, to: end }: { from: string; to: s
     api<{ data: Person[]; areas: string[] }>('/audit-log/people').then(setPeople).catch(() => undefined);
   }, []);
   const query = new URLSearchParams({ from, to, ...(person ? { actor_id: person } : {}), ...(area ? { area } : {}) });
-  const trail = usePaged<AuditEntry>(`/audit-log?${query.toString()}`);
 
   return (
     <section class="card report">
@@ -317,17 +322,13 @@ export function AuditTrailReport({ from: start, to: end }: { from: string; to: s
         Every change is kept: who made it, when, from where, and the record before and after. Entries can't be
         edited or removed, and each is chained to the one before so tampering shows up in the nightly check.
       </p>
-      {trail.state === 'loading' && <p class="muted">Loading…</p>}
-      {trail.state === 'error' && <p class="muted">{trail.error}</p>}
-      {trail.state === 'ready' && trail.items.length === 0 && <p class="muted">Nothing in this period.</p>}
-      {trail.items.length > 0 && (
-        <ol class="audit-list">
-          {trail.items.map((e) => <EntryRow key={e.id} entry={e} />)}
-        </ol>
-      )}
-      {trail.hasMore && (
-        <button type="button" class="btn" disabled={trail.loadingMore} onClick={trail.more}>Show more</button>
-      )}
+      <ServerPages<AuditEntry>
+        of={query.toString()} row={64} head={0} problem={describe}
+        load={(limit, offset) => api(`/audit-log?${query.toString()}&limit=${limit}&offset=${offset}`)}
+        empty={<p class="muted">Nothing in this period.</p>}
+      >
+        {(shown) => <ol class="audit-list">{shown.map((e) => <EntryRow key={e.id} entry={e} />)}</ol>}
+      </ServerPages>
     </section>
   );
 }

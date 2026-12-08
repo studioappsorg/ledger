@@ -3,6 +3,7 @@
 import { useState } from 'preact/hooks';
 import { api, titleProblem, type DocumentTitles } from '../api';
 import { useOrg } from '../org';
+import { ask, FormBox } from '../box';
 import { Link, navigate } from '../router';
 import { Button, Field, Loading, Notice, PageHeader, Select, describe, useLoad, useSubmit } from '../ui';
 
@@ -82,13 +83,18 @@ const KIND_WORDS: Array<['quote' | 'invoice' | 'credit_note', string]> = [
 
 export function Designs() {
   const [result, reload] = useLoad(() => api<LayoutList>('/layouts'));
+  const [part, setPart] = useState<'designs' | 'use' | 'names'>('designs');
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <>
-      <PageHeader
-        title="Designs"
-        intro="How your quotes, invoices and credit notes look: when downloaded and when emailed. Start from a design below, then move things around and add your logo."
-      />
+      <PageHeader title="Designs" intro="How your quotes and invoices look to customers."
+                  actions={<Button variant="primary" onClick={() => setAdding(true)}>New design</Button>} />
+      <div class="segmented" role="group" aria-label="Parts of Designs">
+        {([['designs', 'Your designs'], ['use', 'What uses which'], ['names', 'What they’re called']] as const).map(([key, label]) => (
+          <button key={key} type="button" class={part === key ? 'is-active' : ''} aria-pressed={part === key} onClick={() => setPart(key)}>{label}</button>
+        ))}
+      </div>
       {error && <Notice tone="error">{error}</Notice>}
       <Loading result={result}>
         {() => {
@@ -96,6 +102,7 @@ export function Designs() {
           const options: Array<[string, string]> = [['', 'Classic (built in)'], ...list.data.map((l): [string, string] => [l.id, l.name])];
           return (
             <>
+              {part === 'use' && (
               <section class="card form-card">
                 <h2>What each document uses</h2>
                 <div class="form-grid form-grid--3">
@@ -114,7 +121,9 @@ export function Designs() {
                   ))}
                 </div>
               </section>
-              <DocumentNames />
+              )}
+              {part === 'names' && <DocumentNames />}
+              {part === 'designs' && (
               <section class="card form-card">
                 <h2>Your designs</h2>
                 {list.data.length === 0 ? (
@@ -144,8 +153,8 @@ export function Designs() {
                             </Button>
                             <Button
                               variant="danger"
-                              onClick={() => {
-                                if (!confirm(`Delete the design "${layout.name}"? Documents using it go back to Classic.`)) return;
+                              onClick={async () => {
+                                if (!(await ask(`Delete the design “${layout.name}”?`, 'Delete', 'Anything using it goes back to Classic.'))) return;
                                 api(`/layouts/${layout.id}`, 'DELETE').then(reload).catch((e: unknown) => setError(describe(e)));
                               }}
                             >
@@ -158,7 +167,8 @@ export function Designs() {
                   </table>
                 )}
               </section>
-              <NewDesign starters={list.starters} />
+              )}
+              {adding && <NewDesign starters={list.starters} onClose={() => setAdding(false)} />}
             </>
           );
         }}
@@ -167,7 +177,7 @@ export function Designs() {
   );
 }
 
-function NewDesign({ starters }: { starters: LayoutList['starters'] }) {
+function NewDesign({ starters, onClose }: { starters: LayoutList['starters']; onClose: () => void }) {
   const [name, setName] = useState('');
   const [starter, setStarter] = useState(starters[0]?.key ?? 'classic');
   const [size, setSize] = useState('A4');
@@ -176,18 +186,13 @@ function NewDesign({ starters }: { starters: LayoutList['starters'] }) {
     navigate(`/settings/designs/${made.id}`);
   });
   return (
-    <form class="card form-card" onSubmit={onSubmit}>
-      <h2>New design</h2>
-      {error && <Notice tone="error">{error}</Notice>}
+    <FormBox title="New design" intro="Start from one of these, then move things around and add your logo." action="Create and open" busy={busy} error={error} onSubmit={onSubmit} onClose={onClose}>
       <div class="form-grid form-grid--3">
         <Field label="Name" value={name} onValue={setName} placeholder="My design" />
         <Select label="Start from" value={starter} onValue={setStarter} options={starters.map((s): [string, string] => [s.key, s.name])} />
         <Select label="Paper" value={size} onValue={setSize} options={[['A4', 'A4'], ['Letter', 'US Letter']]} />
       </div>
-      <div class="actions">
-        <Button type="submit" variant="primary" busy={busy}>Create and open</Button>
-      </div>
-    </form>
+    </FormBox>
   );
 }
 

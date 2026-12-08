@@ -5,6 +5,7 @@ import { useState } from 'preact/hooks';
 import { api, type AuthStatus, type Role, type User } from '../api';
 import { useSession } from '../session';
 import { Button, Checkbox, CopyText, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
+import { ask, FormBox } from '../box';
 import { HUB } from '../studio';
 
 const ROLE_WORDS: Record<Role, string> = {
@@ -19,6 +20,7 @@ export function Users() {
   const owner = !HUB && session.user.role === 'owner';
   const [result, reload] = useLoad(() => api<{ data: User[] }>('/users').then((r) => r.data));
   const [created, setCreated] = useState<{ email: string; password: string | null; invited?: boolean } | null>(null);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const change = (work: Promise<unknown>) => {
@@ -34,7 +36,7 @@ export function Users() {
           of books in this account.
         </Notice>
       )}
-      <PageHeader title="Logins" intro="Everyone who can use these books." />
+      <PageHeader title="Logins" intro="Everyone who can use these books." actions={owner && <Button variant="primary" onClick={() => setAdding(true)}>Add a login</Button>} />
       {error && <Notice tone="error">{error}</Notice>}
       {created && (
         <Notice tone="success">
@@ -86,7 +88,7 @@ export function Users() {
                   <td class="muted">{formatDate(user.last_login_at)}</td>
                   <td class="cell-actions">
                     {owner && user.id !== session.user.id && (
-                      <Button variant="danger" onClick={() => confirm(`Remove ${user.email}'s login?`) && change(api(`/users/${user.id}`, 'DELETE'))}>
+                      <Button variant="danger" onClick={async () => { if (await ask(`Remove ${user.email}'s login?`, 'Remove')) change(api(`/users/${user.id}`, 'DELETE')); }}>
                         Remove
                       </Button>
                     )}
@@ -97,14 +99,14 @@ export function Users() {
           </table>
         )}
       </Loading>
-      {owner && <AddUser onAdded={(email, password, invited) => { setCreated({ email, password, invited }); reload(); }} />}
+      {adding && <AddUser onClose={() => setAdding(false)} onAdded={(email, password, invited) => { setAdding(false); setCreated({ email, password, invited }); reload(); }} />}
       {owner && <RequireTwoFactor />}
       {owner && <SignInActivity />}
     </>
   );
 }
 
-function AddUser({ onAdded }: { onAdded: (email: string, password: string | null, invited: boolean) => void }) {
+function AddUser({ onClose, onAdded }: { onClose: () => void; onAdded: (email: string, password: string | null, invited: boolean) => void }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('bookkeeper');
@@ -123,9 +125,7 @@ function AddUser({ onAdded }: { onAdded: (email: string, password: string | null
     onAdded(result.user?.email ?? result.email ?? email, result.temporary_password, result.invited ?? false);
   });
   return (
-    <form class="card form-card" onSubmit={onSubmit}>
-      <h2>Add a login</h2>
-      {error && <Notice tone="error">{error}</Notice>}
+    <FormBox title="Add a login" action={invite ? 'Send invitation' : 'Add login'} busy={busy} error={error} onSubmit={onSubmit} onClose={onClose}>
       <div class="form-grid">
         <Field label="Name" value={name} onValue={setName} required />
         <Field label="Email" type="email" value={email} onValue={setEmail} required />
@@ -142,8 +142,7 @@ function AddUser({ onAdded }: { onAdded: (email: string, password: string | null
           ]}
         />
       )}
-      <div class="actions"><Button type="submit" variant="primary" busy={busy}>{invite ? 'Send invitation' : 'Add login'}</Button></div>
-    </form>
+    </FormBox>
   );
 }
 

@@ -1,9 +1,11 @@
 /** The chart of accounts, by type, with adding, renaming, bank flags and archiving. */
 
+import { Pages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { api, type Account, type AccountType } from '../api';
 import { TYPE_WORDS } from '../data';
-import { Button, Checkbox, Field, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
+import { Button, Checkbox, Field, Loading, PageHeader, Select, useLoad, useSubmit } from '../ui';
+import { FormBox } from '../box';
 
 const ORDER: AccountType[] = ['asset', 'liability', 'equity', 'income', 'expense'];
 
@@ -21,7 +23,7 @@ export function Accounts() {
       <PageHeader
         title="Accounts"
         intro="Everything you record lands in one of these. The usual ones are already here."
-        actions={!editing && <Button variant="primary" onClick={() => setEditing('new')}>Add an account</Button>}
+        actions={<Button variant="primary" onClick={() => setEditing('new')}>Add an account</Button>}
       />
       {editing && (
         <AccountForm
@@ -47,9 +49,11 @@ export function Accounts() {
             if (!group.length) return <p key={type} class="muted">None.</p>;
             return (
               <section key={type} class="account-group">
-                <table class="table table--compact">
+                <Pages key={type} items={group} row={42} head={0}>
+                  {(shown) => (
+                <table class="table">
                   <tbody>
-                    {group.map((a) => (
+                    {shown.map((a) => (
                       <tr key={a.id} class={a.archived ? 'is-void' : undefined}>
                         <td class="code">{a.code}</td>
                         <td>
@@ -57,11 +61,13 @@ export function Accounts() {
                           {a.report_line && <div class="muted small">{a.report_line}</div>}
                         </td>
                         <td class="muted">{a.tax_code ?? ''}</td>
-                        <td class="cell-actions"><Button onClick={() => setEditing(a)}>Edit</Button></td>
+                        <td class="cell-actions"><span class="row-actions"><Button onClick={() => setEditing(a)}>Edit</Button></span></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                  )}
+                </Pages>
               </section>
             );
           });
@@ -83,9 +89,12 @@ function AccountForm({ account, onDone, onCancel }: { account: Account | null; o
     onDone();
   });
   return (
-    <form class="card form-card wide" onSubmit={onSubmit}>
-      <h2>{account ? `Edit ${account.name}` : 'New account'}</h2>
-      {error && <Notice tone="error">{error}</Notice>}
+    <FormBox title={account ? `Change ${account.name}` : 'Add an account'} action="Save" busy={busy} error={error} onSubmit={onSubmit} onClose={onCancel}
+             extra={account && (
+               <Button onClick={() => void api(`/accounts/${account.id}`, 'PATCH', { archived: !account.archived }).then(onDone)}>
+                 {account.archived ? 'Restore' : 'Archive'}
+               </Button>
+             )}>
       <div class="form-grid form-grid--3">
         <Field label="Code" value={code} onValue={setCode} required />
         <Field label="Name" value={name} onValue={setName} required />
@@ -94,15 +103,6 @@ function AccountForm({ account, onDone, onCancel }: { account: Account | null; o
       {(type === 'asset' || type === 'liability') && (
         <Checkbox label="This is a bank account" hint="A bank, cash or card account: money in and out goes through it." checked={bank} onChecked={setBank} />
       )}
-      <div class="actions">
-        <Button type="submit" variant="primary" busy={busy}>Save</Button>
-        <Button onClick={onCancel}>Cancel</Button>
-        {account && (
-          <Button onClick={() => void api(`/accounts/${account.id}`, 'PATCH', { archived: !account.archived }).then(onDone)}>
-            {account.archived ? 'Restore' : 'Archive'}
-          </Button>
-        )}
-      </div>
-    </form>
+    </FormBox>
   );
 }

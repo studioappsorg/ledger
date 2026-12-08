@@ -123,13 +123,7 @@ def audit_log(
         prefixes = AREAS.get(area, (f"{area}.",))
         conditions.append("(" + " OR ".join("action LIKE ?" for _ in prefixes) + ")")
         params += [f"{p}%" for p in prefixes]
-    if page.after:
-        conditions.append("id < ?")
-        params.append(page.after)
-    where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
-    rows = conn.execute(
-        f"SELECT * FROM audit_log{where} ORDER BY id DESC LIMIT ?", (*params, page.limit + 1)
-    ).fetchall()
+    rows = page.fetch(conn, "audit_log", conditions, params)
     return page.result([audit.public(row) for row in rows])
 
 
