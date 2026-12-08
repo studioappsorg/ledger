@@ -89,9 +89,8 @@ export function Opening() {
 
   return (
     <>
-      <p class="crumbs"><Link href="/settings">Settings</Link></p>
       <PageHeader
-        title="Opening balances"
+        title="Starting balances"
         intro="Switching from another system or a spreadsheet? Bring across where things stood on the day you start."
       />
       {error && <Notice tone="error">{error}</Notice>}

@@ -6,6 +6,7 @@ import { api, type Doc } from './api';
 import { capitalise, KINDS } from './docs';
 import { formatDay, useMoney } from './org';
 import { Link, navigate } from './router';
+import { SidePage } from './tabs';
 import { Button, describe, EmptyState, Loading, Notice, PageHeader, useLoad } from './ui';
 
 export interface RepeatLine {
@@ -46,42 +47,12 @@ const ACTIONS: Record<Repeat['action'], string> = {
   send: 'Approve it and email it to the customer',
 };
 
-/** The tabs across Sales or Purchases, with the extra views each has. */
-export function SideTabs({ side, current }: { side: 'sale' | 'purchase'; current: string }) {
-  const tabs: Array<[string, string]> =
-    side === 'sale'
-      ? [
-          [`/${KINDS.invoice.path}`, 'Invoices'],
-          [`/${KINDS.quote.path}`, 'Quotes'],
-          [`/${KINDS.credit_note.path}`, 'Credit notes'],
-          ['/repeating-invoices', 'Repeating'],
-          ['/overdue', 'Overdue'],
-        ]
-      : [
-          [`/${KINDS.bill.path}`, 'Bills'],
-          [`/${KINDS.supplier_credit.path}`, 'Supplier credits'],
-          ['/repeating-bills', 'Repeating'],
-        ];
-  return (
-    <nav class="tabs" aria-label={side === 'sale' ? 'Sales' : 'Purchases'}>
-      {tabs.map(([href, label]) => (
-        <Link key={href} href={href} class={href === current ? 'is-active' : undefined}>{label}</Link>
-      ))}
-    </nav>
-  );
-}
-
 export function RepeatingList({ kind }: { kind: 'invoice' | 'bill' }) {
   const money = useMoney();
   const [result] = useLoad(() => api<{ data: Repeat[] }>(`/repeats?kind=${kind}`), [kind]);
   const sale = kind === 'invoice';
   return (
-    <>
-      <PageHeader
-        title={sale ? 'Sales' : 'Purchases'}
-        intro={sale ? 'Quotes, invoices and credit notes. Who owes you, and how late it is.' : 'Bills from suppliers to pay later.'}
-      />
-      <SideTabs side={sale ? 'sale' : 'purchase'} current={sale ? '/repeating-invoices' : '/repeating-bills'} />
+    <SidePage side={sale ? 'sale' : 'purchase'} current={sale ? '/repeating-invoices' : '/repeating-bills'}>
       <Loading result={result}>
         {() => {
           const rows = (result as { data: { data: Repeat[] } }).data.data;
@@ -126,7 +97,7 @@ export function RepeatingList({ kind }: { kind: 'invoice' | 'bill' }) {
           );
         }}
       </Loading>
-    </>
+    </SidePage>
   );
 }
 

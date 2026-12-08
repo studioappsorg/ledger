@@ -81,12 +81,19 @@ const HOW_TO: Array<[screen: RegExp, help: HowTo]> = [
     steps: ['Drop a photo or PDF of a receipt here.', 'Open it and say what it was for.', 'It joins your books with the picture attached.'],
     good: ['Not sure yet? Press Put aside.'],
   }],
+  [/^\/bank\/rules/, {
+    good: ['A rule records lines that keep coming up, like bank fees, so you don’t have to.', 'To make one, tick Always do this when you record a line.'],
+  }],
+  [/^\/bank\/import/, {
+    steps: ['In your internet banking, download a statement (CSV, OFX or QIF).', 'Choose the file here.', 'Press Import.'],
+    good: ['Importing the same file twice does no harm.'],
+  }],
   [/^\/bank/, {
-    steps: ['In your internet banking, download a statement (CSV, OFX or QIF).', 'Choose the file here and press Import.', 'Deal with each line: accept the match, record it or ignore it.'],
-    good: ['Importing the same file twice does no harm.', 'When nothing is left, your books agree with your bank.'],
+    steps: ['Press Bring in a statement and choose the file from your bank.', 'Look at each line here.', 'Match it, record it or ignore it.'],
+    good: ['The coloured button is Ledger’s best guess.', 'When nothing is left, your books agree with your bank.'],
   }],
   [/^\/contacts\/.+/, {
-    good: ['Here you can see what they owe you, or you owe them.', 'You can email them a statement.'],
+    good: ['Statement shows what they owe. You can email it to them.'],
   }],
   [/^\/contacts/, {
     steps: ['Press Add a contact.', 'Put in their name and email.', 'Choose customer, supplier or both.'],
@@ -125,8 +132,33 @@ const HOW_TO: Array<[screen: RegExp, help: HowTo]> = [
     steps: ['Choose the day you start using Ledger.', 'Copy in the balances from your old system.', 'Add the invoices and bills still unpaid.'],
     good: ['Starting a new business? Skip this.', 'Your accountant can give you these figures.'],
   }],
+  [/^\/settings\/tax/, {
+    steps: ['Say whether you are registered.', 'Choose how often you file.', 'Press Save.'],
+    good: ['Not sure? Your accountant can tell you in a minute.'],
+  }],
+  [/^\/settings\/invoices/, {
+    steps: ['Put in your address and phone.', 'Put your bank details in How to pay.', 'Press Save.'],
+    good: ['These go on every quote and invoice.'],
+  }],
+  [/^\/settings\/email/, {
+    good: ['This is how your invoices get to customers.'],
+  }],
+  [/^\/settings\/lock/, {
+    steps: ['Choose the last day of the period you have finished.', 'Press Set lock date.'],
+    good: ['Then nothing before that day can be changed by accident.'],
+  }],
+  [/^\/settings\/backups/, {
+    steps: ['Press Download a backup now.', 'Keep the file somewhere safe.'],
+  }],
+  [/^\/settings\/books/, {
+    steps: ['Press New set of books.', 'Give it a name and answer the questions.'],
+    good: ['Only needed if you have more than one business.', 'A sample company lets you try things safely.'],
+  }],
+  [/^\/settings\/(account|server)/, {
+    good: ['Most people never need this page.'],
+  }],
   [/^\/settings/, {
-    good: ['Lock a period once you have filed its return. Then nobody can change it by accident.', 'Download a backup before any big change.'],
+    steps: ['Choose a tab.', 'Change what you need.', 'Press Save.'],
   }],
   [/^\/account/, {
     good: ['Two-factor login emails you a code each time. It keeps your books safer.'],

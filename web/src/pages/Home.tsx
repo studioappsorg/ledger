@@ -1,6 +1,5 @@
 /** Home: what's in the bank, this month at a glance, and the latest entries. */
 
-import { NeedsDoing } from '../panels';
 import { api, type Account, type Page, type Transaction, type TrialBalance } from '../api';
 import { formatDay, today, useLabels, useMoney, useOrg, sum } from '../org';
 import { Link } from '../router';
@@ -47,10 +46,6 @@ export function Home() {
           </>
         }
       />
-      <section class="card home-needs" aria-label="Needs doing">
-        <h2>Needs doing</h2>
-        <NeedsDoing compact />
-      </section>
       <Loading result={result}>
         {() => {
           const data = (result as { data: HomeData }).data;

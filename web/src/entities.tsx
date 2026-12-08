@@ -50,7 +50,7 @@ export function SampleBanner() {
           {' · '}
         </>
       )}
-      <Link href="/settings#entities">Delete it when you're done</Link>
+      <Link href="/settings/books">Delete it when you're done</Link>
     </div>
   );
 }
@@ -116,7 +116,7 @@ export function EntitySwitcher() {
       value={session.entity_id ?? ''}
       onChange={(event) => {
         const id = (event.target as HTMLSelectElement).value;
-        if (id === 'manage') navigate('/settings#entities');
+        if (id === 'manage') navigate('/settings/books');
         else if (id !== session.entity_id) void openEntity(id);
       }}
     >
@@ -165,7 +165,7 @@ function DeleteEntity({ entity, onCancel }: { entity: EntitySummary; onCancel: (
   const matches = typed.trim().toLowerCase() === entity.name.trim().toLowerCase();
   const { busy, error, onSubmit } = useSubmit(async () => {
     await api(`/entities/${entity.id}`, 'DELETE', { confirm_name: typed });
-    navigate('/settings', { replace: true });
+    navigate('/settings/books', { replace: true });
     window.location.reload();
   });
   return (
@@ -202,8 +202,8 @@ export function EntitiesCard() {
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   return (
-    <section class="card form-card" id="entities">
-      <h2>Entities</h2>
+    <section class="card form-card">
+      <h2>Your books</h2>
       <p class="muted small">
         Each business, club or person has its own separate set of books, with its own country, tax settings and
         logins. Switch between them from the top bar.
@@ -255,7 +255,7 @@ export function EntitiesCard() {
           <NewEntityForm onCancel={() => setCreating(false)} />
         ) : (
           <div class="actions">
-            <Button variant="primary" onClick={() => setCreating(true)}>New entity</Button>
+            <Button variant="primary" onClick={() => setCreating(true)}>New set of books</Button>
             <SampleButton label="Add a sample company" />
           </div>
         ))}

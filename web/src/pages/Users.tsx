@@ -3,7 +3,6 @@
 import { SignInActivity } from '../audit';
 import { useState } from 'preact/hooks';
 import { api, type AuthStatus, type Role, type User } from '../api';
-import { Link } from '../router';
 import { useSession } from '../session';
 import { Button, Checkbox, CopyText, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 import { HUB } from '../studio';
@@ -29,7 +28,6 @@ export function Users() {
 
   return (
     <>
-      <p class="crumbs"><Link href="/settings">Settings</Link></p>
       {HUB && (
         <Notice tone="info">
           People, and what they can do in Ledger, are managed in StudioHub. Their role there applies to every set

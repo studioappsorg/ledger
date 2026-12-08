@@ -1,14 +1,20 @@
 /** Settings: the organisation, tax, the lock date, and links to accounts and logins. */
 
+import { Tabs, type Tab } from '@studioapps/ui';
+import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { EntitiesCard } from '../entities';
 import { AccountCard, InstallAccounts } from '../account';
 import { api, type BackupStatus, type EmailSettings, type PackSummary, type TaxComponent } from '../api';
 import { formatDay, useLabels, useOrg } from '../org';
-import { Link } from '../router';
+import { Link, usePath } from '../router';
 import { useSession } from '../session';
 import { Button, Checkbox, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
-import { BASE } from '../studio';
+import { BASE, HUB } from '../studio';
+import { Accounts } from './Accounts';
+import { Designs } from './Designs';
+import { Opening } from './Opening';
+import { Users } from './Users';
 import { SETTINGS_REASON } from '../nav';
 
 const PERIOD_WORDS: Record<string, string> = {
@@ -26,10 +32,21 @@ interface HubView {
   change_url?: string;
 }
 
+/** These were open to everyone who keeps the books before Settings had tabs, and still are. */
+const OPEN_TO_ALL: Record<string, () => JSX.Element> = {
+  '/settings/accounts': () => <Accounts />,
+  '/settings/users': () => <Users />,
+  '/settings/designs': () => <Designs />,
+  '/settings/opening-balances': () => <Opening />,
+};
+
 export function SettingsPage() {
   const { session } = useSession();
+  const path = usePath();
   if (session.user.role !== 'owner') {
-    // The whole screen is owner-only (StudioHub design §3.5); the server checks too.
+    const open = OPEN_TO_ALL[path];
+    if (open) return open();
+    // The rest is owner-only (StudioHub design §3.5); the server checks too.
     return (
       <>
         <PageHeader title="Settings" />
@@ -37,61 +54,52 @@ export function SettingsPage() {
       </>
     );
   }
-  return <OwnerSettings />;
+  return <OwnerSettings path={path} />;
 }
 
-function OwnerSettings() {
+function OwnerSettings({ path }: { path: string }) {
   const { org } = useOrg();
   const { session } = useSession();
+  const words = useLabels();
   const [hub] = useLoad(() => api<HubView>('/organisation/studiohub'));
   const shared = hub.state === 'ready' && hub.data.hub ? hub.data : null;
+  const tabs: Tab[] = [
+    ['/settings', 'Business', () => (
+      <>
+        <OrganisationCard />
+        {shared && (
+          <p class="muted small settings-note">
+            <span class="locked__hub" aria-hidden="true">◆</span> New sets of books start with your business's details
+            from StudioHub. <a href={shared.change_url} target="_top">Change in StudioHub</a>
+          </p>
+        )}
+      </>
+    )],
+    ['/settings/tax', words.tax, () => <><TaxCard />{org.features.tax_rates && org.tax.registered && <SalesTaxRates />}</>],
+    ['/settings/invoices', 'Invoices', () => <DocumentsCard />],
+    ['/settings/designs', 'Designs', () => <Designs />],
+    ['/settings/email', 'Email', () => (hub.state === 'loading' ? null : shared?.mail_through_hub ? (
+      <section class="card">
+        <h2 class="card__title">Email</h2>
+        <p>Quotes, invoices, statements and reminders are emailed through StudioHub, with your business's sending settings.</p>
+        <p class="locked__why"><span class="locked__hub" aria-hidden="true">◆</span> Set in StudioHub.{' '}
+          <a href={`${shared.change_url}/sending`} target="_top">Change in StudioHub</a></p>
+      </section>
+    ) : <EmailCard />)],
+    ['/settings/accounts', 'Accounts', () => <Accounts />],
+    // Behind StudioHub, people are looked after in the hub.
+    ...(HUB ? [] : [['/settings/users', 'Logins', () => <Users />] as Tab]),
+    ['/settings/opening-balances', 'Starting balances', () => <Opening />],
+    ['/settings/lock', 'Lock', () => <LockCard />],
+    ['/settings/backups', 'Backups', () => <BackupsCard owner />],
+    ['/settings/books', 'Books', () => <EntitiesCard />],
+    ['/settings/account', 'Account', () => <AccountCard />],
+    ...(session.is_admin ? [['/settings/server', 'Server', () => <><InstallAccounts /><InstallCards /></>] as Tab] : []),
+  ];
   return (
     <>
       <PageHeader title="Settings" />
-      <div class="settings">
-        {shared && (
-          <section class="card">
-            <h2 class="card__title">From StudioHub</h2>
-            <p>
-              Your business details, tax and sending email are kept in StudioHub. New sets of books start with them.
-              These books keep their own details below, because each set can be a different business.
-            </p>
-            <p class="locked__why"><span class="locked__hub" aria-hidden="true">◆</span>{' '}
-              <a href={shared.change_url} target="_top">Change in StudioHub</a></p>
-          </section>
-        )}
-        <OrganisationCard />
-        <TaxCard />
-        <DocumentsCard />
-        {shared?.mail_through_hub ? (
-          <section class="card">
-            <h2 class="card__title">Email</h2>
-            <p>Quotes, invoices, statements and reminders are emailed through StudioHub, with your business's sending settings.</p>
-            <p class="locked__why"><span class="locked__hub" aria-hidden="true">◆</span> Set in StudioHub.{' '}
-              <a href={`${shared.change_url}/sending`} target="_top">Change in StudioHub</a></p>
-          </section>
-        ) : (
-          session.user.role === 'owner' && <EmailCard />
-        )}
-        {org.features.tax_rates && org.tax.registered && <SalesTaxRates />}
-        {session.user.role === 'owner' && <LockCard />}
-        <BackupsCard owner={session.user.role === 'owner'} />
-        <AccountCard />
-        <EntitiesCard />
-        <InstallAccounts />
-        {session.is_admin && <InstallCards />}
-        <section class="card">
-          <h2 class="card__title">More</h2>
-          <ul class="plain-list">
-            <li><Link href="/settings/accounts">Chart of accounts</Link> <span class="muted">— the accounts everything is recorded against, and which are bank accounts</span></li>
-            <li><Link href="/settings/users">Logins</Link> <span class="muted">— who can use these books</span></li>
-            <li><Link href="/settings/opening-balances">Opening balances</Link> <span class="muted">— switching from another system: where things stood on the day you start</span></li>
-            <li><Link href="/settings/designs">Designs</Link> <span class="muted">— how quotes, invoices and credit notes look, and what each is called</span></li>
-            <li><Link href="/reports/year-end">Year end</Link> <span class="muted">— closing stock and locking the year</span></li>
-            <li><Link href="/help">Help</Link> <span class="muted">— the everyday jobs, returns and the year end</span></li>
-          </ul>
-        </section>
-      </div>
+      <Tabs label="Settings" tabs={tabs} address={path} />
     </>
   );
 }

@@ -26,8 +26,8 @@ export function Help() {
         <Topic title="Recording what comes in and goes out">
           <p>
             For anything paid on the spot, with no invoice or bill, use{' '}
-            <Link href="/money-in">{words.receive}</Link> (under {words.moneyIn}) or{' '}
-            <Link href="/money-out">{words.spend}</Link> (under {words.moneyOut}): the date, the bank account, what it was for and the amount.
+            <Link href="/money-in">{words.receive}</Link> (under Sales) or{' '}
+            <Link href="/money-out">{words.spend}</Link> (under Purchases): the date, the bank account, what it was for and the amount.
             Attach a photo of the receipt so you can find it later.
           </p>
           <p>
@@ -37,7 +37,7 @@ export function Help() {
         </Topic>
         <Topic title="Getting paid">
           <p>
-            <Link href="/overdue">Overdue</Link> (under {words.moneyIn}) lists every customer who's late. Tick who to chase
+            <Link href="/overdue">Overdue</Link> (under Sales) lists every customer who's late. Tick who to chase
             and send reminders: each gets one friendly email listing what's overdue, with their statement attached. From
             an overdue invoice you can write your own reminder instead.
           </p>
@@ -58,12 +58,12 @@ export function Help() {
         <Topic title="Trying things out">
           <p>
             A sample company has six months of a small plumbing business in every part of the app. Make one from the
-            first setup screen or from Settings → Entities, change anything in it, and delete it there when you're done.
+            first setup screen or from Settings → Books, change anything in it, and delete it there when you're done.
           </p>
         </Topic>
         <Topic title="Switching from another system">
           <p>
-            Use <Link href="/settings/opening-balances">Settings → Opening balances</Link> before recording anything
+            Use <Link href="/settings/opening-balances">Settings → Starting balances</Link> before recording anything
             else: the day you start, the old system's trial balance for the day before, and the invoices and bills still
             unpaid. They come across ready to be paid and chased.
           </p>
@@ -71,7 +71,7 @@ export function Help() {
         <Topic title="Matching the bank statement">
           <p>
             Download your statement from internet banking (CSV, OFX or QIF) and import it on the{' '}
-            <Link href="/bank">Bank</Link> page. Importing the same file twice does no harm. For each line, accept the
+            <Link href="/bank/import">Bank</Link> page. Importing the same file twice does no harm. For each line, accept the
             suggested match, pay an invoice or bill from it, record it as {words.moneyIn.toLowerCase()} or{' '}
             {words.moneyOut.toLowerCase()}, or ignore it. A rule records lines that repeat, like bank fees.
           </p>
@@ -119,7 +119,7 @@ export function Help() {
         <Topic title="Several sets of books">
           <p>
             Each business, club or person can have its own books on the same server, with its own country, tax settings
-            and logins. Start new books in <Link href="/settings#entities">Settings → Entities</Link>, and switch between
+            and logins. Start new books in <Link href="/settings/books">Settings → Books</Link>, and switch between
             them with the menu next to the logo.
           </p>
           <p>

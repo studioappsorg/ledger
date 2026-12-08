@@ -8,41 +8,59 @@ import { useEffect, useState } from 'preact/hooks';
 import { api, uploadForm, type Account, type BankAccountStatus, type BankLine, type BankRule, type TaxCode } from '../api';
 import { accountLabel, TYPE_WORDS } from '../data';
 import { formatDay, useLabels, useMoney, useOrg } from '../org';
+import { Link, navigate, usePath } from '../router';
+import { TabPage } from '../tabs';
 import { Button, describe, EmptyState, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad } from '../ui';
 
 export function Bank() {
   const money = useMoney();
+  const path = usePath();
   const [accounts, reloadAccounts] = useLoad(() => api<{ data: BankAccountStatus[] }>('/bank-accounts').then((r) => r.data));
   const [selected, setSelected] = useState('');
-  const current = accounts.state === 'ready' ? accounts.data.find((a) => a.account.id === selected) ?? accounts.data[0] : undefined;
+  const [notice, setNotice] = useState<string | null>(null);
 
   return (
     <>
-      <PageHeader title="Bank" intro="Import a statement from your bank, then match each line to your records." />
+      <PageHeader title="Bank" intro="Bring in a statement from your bank, then match each line to your records." />
       <Loading result={accounts}>
         {() => {
           const list = (accounts as { data: BankAccountStatus[] }).data;
-          if (!list.length) return <EmptyState title="No bank accounts"><p class="muted">Mark an account as a bank account in Settings → Chart of accounts.</p></EmptyState>;
-          return (
-            <div class="stats">
+          const current = list.find((a) => a.account.id === selected) ?? list[0];
+          if (!current) return <EmptyState title="No bank accounts"><p class="muted">Mark an account as a bank account in Settings → Accounts.</p></EmptyState>;
+          const choose = list.length > 1 && (
+            <div class="bank-choose" role="group" aria-label="Which account">
               {list.map((a) => (
-                <button type="button" key={a.account.id} class={`stat stat--button${current?.account.id === a.account.id ? ' is-active' : ''}`} onClick={() => setSelected(a.account.id)}>
-                  <strong>{money(a.balance)}</strong>
-                  <span>{a.account.name}</span>
+                <button type="button" key={a.account.id} class={`bank-choose__one${current === a ? ' is-active' : ''}`} aria-pressed={current === a} onClick={() => setSelected(a.account.id)}>
+                  <strong>{a.account.name}</strong> {money(a.balance)}
                   <small class={a.unmatched ? 'warn' : 'muted'}>{a.unmatched ? `${a.unmatched} to match` : a.matched ? 'All matched' : 'Nothing imported'}</small>
                 </button>
               ))}
             </div>
           );
+          return (
+            <TabPage label="Bank" current={['/bank/import', '/bank/rules'].includes(path) ? path : '/bank'}
+                     tabs={[['/bank', current.unmatched ? `To match (${current.unmatched})` : 'To match'], ['/bank/import', 'Bring in a statement'], ['/bank/rules', 'Rules']]}>
+              {path === '/bank/rules' ? <Rules /> : path === '/bank/import' ? (
+                <>
+                  {choose}
+                  <Import key={current.account.id} account={current} onDone={(message) => { setNotice(message); reloadAccounts(); navigate('/bank'); }} />
+                </>
+              ) : (
+                <>
+                  {choose}
+                  {notice && <Notice tone="success">{notice}</Notice>}
+                  <AccountLines key={current.account.id} status={current} onChange={reloadAccounts} onNotice={setNotice} />
+                </>
+              )}
+            </TabPage>
+          );
         }}
       </Loading>
-      {current && <AccountLines key={current.account.id} status={current} onChange={reloadAccounts} />}
-      <Rules />
     </>
   );
 }
 
-function AccountLines({ status, onChange }: { status: BankAccountStatus; onChange: () => void }) {
+function AccountLines({ status, onChange, onNotice }: { status: BankAccountStatus; onChange: () => void; onNotice: (message: string) => void }) {
   const [lines, reload] = useLoad(() => api<{ data: BankLine[] }>(`/bank-lines?bank_account=${status.account.id}`).then((r) => r.data), [status.account.id]);
   const [lookups] = useLoad(async () => {
     const [accounts, codes] = await Promise.all([
@@ -52,33 +70,36 @@ function AccountLines({ status, onChange }: { status: BankAccountStatus; onChang
     return { accounts, codes };
   });
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const refresh = () => { reload(); onChange(); };
   const act = (work: Promise<unknown>, message?: string) => {
     setError(null);
-    work.then(() => { refresh(); if (message) setNotice(message); }).catch((e: unknown) => setError(describe(e)));
+    work.then(() => { refresh(); if (message) onNotice(message); }).catch((e: unknown) => setError(describe(e)));
   };
 
   return (
     <>
-      <Import account={status} onDone={(message) => { setNotice(message); refresh(); }} />
       {error && <Notice tone="error">{error}</Notice>}
-      {notice && <Notice tone="success">{notice}</Notice>}
-      <div class="section-head">
-        <h2 class="section-title">To match · {status.account.name}</h2>
-        <Button onClick={() => act(api<{ created: number }>(`/bank-accounts/${status.account.id}/apply-rules`, 'POST').then((r) => setNotice(`${r.created} recorded by rules.`)))}>
-          Apply rules
-        </Button>
-      </div>
       <Loading result={lines}>
         {() => {
           const data = (lines as { data: BankLine[] }).data;
-          if (!data.length) return <EmptyState title="Nothing to match"><p class="muted">{status.matched ? 'Every imported line is matched. The books agree with the bank.' : 'Import a statement to start.'}</p></EmptyState>;
+          if (!data.length) {
+            return (
+              <EmptyState title="Nothing to match">
+                <p class="muted">{status.matched ? 'Every line is matched. Your books agree with your bank.' : 'Bring in a statement to start.'}</p>
+                <p><Link href="/bank/import" class="btn btn--primary">Bring in a statement</Link></p>
+              </EmptyState>
+            );
+          }
           return (
             <div class="bank-lines">
               {data.map((line) => (
                 <LineCard key={line.id} line={line} lookups={lookups.state === 'ready' ? lookups.data : null} act={act} />
               ))}
+              <div class="actions">
+                <Button onClick={() => act(api<{ created: number }>(`/bank-accounts/${status.account.id}/apply-rules`, 'POST').then((r) => onNotice(`${r.created} recorded by rules.`)))}>
+                  Apply rules
+                </Button>
+              </div>
             </div>
           );
         }}
@@ -215,7 +236,8 @@ function Import({ account, onDone }: { account: BankAccountStatus; onDone: (mess
 
 function Rules() {
   const [rules, reload] = useLoad(() => api<{ data: BankRule[] }>('/bank-rules').then((r) => r.data));
-  if (rules.state !== 'ready' || rules.data.length === 0) return null;
+  if (rules.state !== 'ready') return null;
+  if (!rules.data.length) return <EmptyState title="No rules yet"><p class="muted">When you record a line, tick “Always do this” and it becomes a rule.</p></EmptyState>;
   return (
     <section class="card">
       <h2 class="card__title">Rules</h2>
