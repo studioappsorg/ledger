@@ -953,3 +953,21 @@ a.btn--primary { color: #fff; }
 .gate { display: flex; gap: 10px; align-items: center; padding: 16px 18px; border: 1px solid var(--ui-border, #e2d9c8); border-radius: 10px; }
 .locked__why { margin: 8px 0 0; font-size: 14px; }
 .locked__hub { color: var(--ui-accent-text, #3552b8); }
+
+/* ---- A window, not a web page (0.15.2) --------------------------------- */
+
+/* On a desktop the app is exactly the window's height, under StudioHub's bar and whatever banners
+   are showing: the window never scrolls. What doesn't fit scrolls in its own part. Not on paper. */
+@media screen and (min-width: 761px) {
+  .shell { height: calc(100dvh - var(--studiohub-bar, 0px)); min-height: 0; overflow: hidden; }
+  .shell > * { flex: none; }
+  .shell > .workspace, .shell > .content { flex: 1; min-height: 0; }
+  .workspace > .content { height: 100%; }
+  .shell .content { min-width: 0; min-height: 0; max-width: none; margin: 0; padding: 16px 24px; overflow-y: auto; }
+  .content__page { max-width: 1116px; margin: 0 auto; }
+  .shell .page-header { margin-bottom: 14px; }
+}
+@media screen and (min-width: 1400px) {
+  .workspace { align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+  .workspace > .side-panel, .workspace > .splitter, .workspace > .splitter-gap { position: relative; top: 0; height: 100%; min-height: 0; }
+}
