@@ -1,51 +1,18 @@
 /**
- * The side panels on wide screens, fixed to the left and right edges of the window. Left:
- * what needs doing, and the cash position. Right: about what's on screen (a document's
- * contact, a contact at a glance, recent entries and a tax calculator, or the matching help).
- * Each is resized by dragging its edge and folds away; both stay as you left them.
+ * What goes in the two side panels. Left: what needs doing, and the cash position. Right: how to
+ * use what's on screen, or the contact it's about, with a tax calculator.
  */
 
 import { HowToPanel } from './howto';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { Workspace } from '@studioapps/ui';
+import { useEffect, useState } from 'preact/hooks';
 import { api, type Doc, type Page, type Transaction } from './api';
 import { KINDS, kindByPath } from './docs';
 import { DropZone } from './inbox';
 import { formatDay, useLabels, useMoney } from './org';
-import { usePref } from './prefs';
 import { Link } from './router';
-import { Splitter, usePanelWidths } from './splitter';
-import { Field, Loading, Select, useLoad } from './ui';
-
-const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
-
-function Panel({ side, title, open, onToggle, children }: {
-  side: 'left' | 'right';
-  title: string;
-  open: boolean;
-  onToggle: () => void;
-  children: ComponentChildren;
-}) {
-  const word = title.toLowerCase();
-  return (
-    <aside class={`side-panel side-panel--${side}${open ? '' : ' is-closed'}`} aria-label={title}>
-      <div class="side-panel__head">
-        {open && <h2 class="side-panel__title">{title}</h2>}
-        <button
-          type="button"
-          class="side-panel__toggle"
-          aria-expanded={open}
-          title={open ? `Hide ${word}` : `Show ${word}`}
-          aria-label={open ? `Hide ${word}` : `Show ${word}`}
-          onClick={onToggle}
-        >
-          {side === 'left' ? (open ? '‹' : '›') : open ? '›' : '‹'}
-        </button>
-      </div>
-      {open && <div class="side-panel__body">{children}</div>}
-    </aside>
-  );
-}
+import { Field, Loading, Select, useLoad, type Loaded } from './ui';
 
 // ---------------------------------------------------------------------------
 // Left: needs doing
@@ -68,10 +35,9 @@ interface NeedsDoingResult {
   };
 }
 
-export function NeedsDoing({ compact = false }: { compact?: boolean }) {
+function NeedsDoing({ result }: { result: Loaded<NeedsDoingResult> }) {
   const money = useMoney();
   const words = useLabels();
-  const [result] = useLoad(() => api<NeedsDoingResult>('/overview/needs-doing'));
   return (
     <Loading result={result}>
       {() => {
@@ -92,7 +58,7 @@ export function NeedsDoing({ compact = false }: { compact?: boolean }) {
                       {item.amount && <span class="needs__amount">{money(item.amount)}</span>}
                     </Link>
                     {item.detail && <div class="needs__detail">{item.detail}</div>}
-                    {!compact && item.items && item.items.length > 1 && (
+                    {item.items && item.items.length > 1 && (
                       <ul class="needs__sub">
                         {item.items.map((sub) => (
                           <li key={sub.id}>
@@ -106,7 +72,6 @@ export function NeedsDoing({ compact = false }: { compact?: boolean }) {
                 ))}
               </ul>
             )}
-            {!compact && (
               <section class="cash">
                 <h3>Cash</h3>
                 <dl class="cash__accounts">
@@ -131,7 +96,6 @@ export function NeedsDoing({ compact = false }: { compact?: boolean }) {
                   <small class="muted">Since {formatDay(data.cash.month.from)}</small>
                 </div>
               </section>
-            )}
           </div>
         );
       }}
@@ -341,17 +305,6 @@ function TaxCalculator() {
   );
 }
 
-/** Needs doing, which also takes receipts dropped on it (they go to the inbox). */
-function NeedsDoingWithDrop({ path }: { path: string }) {
-  const [version, setVersion] = useState(0);
-  return (
-    <>
-      <NeedsDoing key={`${path}-${version}`} />
-      <DropZone compact onAdded={() => setVersion((v) => v + 1)} />
-    </>
-  );
-}
-
 function contextTitle(path: string): string {
   const parts = path.split('/').filter(Boolean);
   if (parts.length === 2 && kindByPath(parts[0]!) && parts[1] !== 'new') return 'Contact';
@@ -380,58 +333,21 @@ function ContextBody({ path }: { path: string }) {
   );
 }
 
-const WIDE = '(min-width: 1400px)';
-
-/** Whether there's room for the panels; follows the window as it's resized. */
-function useWide(): boolean {
-  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
-  useEffect(() => {
-    const query = window.matchMedia(WIDE);
-    const changed = () => setWide(query.matches);
-    query.addEventListener('change', changed);
-    return () => query.removeEventListener('change', changed);
-  }, []);
-  return wide;
-}
-
-/** Keeps --bar-height in step with the app bar, so the panels fill the window below it. */
-function useBarHeight(): void {
-  useEffect(() => {
-    const bar = document.querySelector<HTMLElement>('.app-bar');
-    if (!bar) return;
-    const set = () => document.documentElement.style.setProperty('--bar-height', `${bar.offsetHeight}px`);
-    set();
-    const watch = new ResizeObserver(set);
-    watch.observe(bar);
-    return () => watch.disconnect();
-  }, []);
-}
-
+/** Every screen's two panels (the kit's): beside the page where there's room, otherwise opened
+ * from the toolbar. */
 export function SidePanels({ path, children }: { path: string; children: ComponentChildren }) {
-  const wide = useWide();
-  const workspace = useRef<HTMLDivElement>(null);
-  const { widths, resize } = usePanelWidths(workspace);
-  const [leftOpen, setLeftOpen] = usePref<boolean>('panel_left', true, isBool);
-  const [rightOpen, setRightOpen] = usePref<boolean>('panel_right', true, isBool);
-  useBarHeight();
-  if (!wide) return <>{children}</>;
-  const left = leftOpen ? `${widths.left}px` : '40px';
-  const right = rightOpen ? `${widths.right}px` : '40px';
+  const [needs, reload] = useLoad(() => api<NeedsDoingResult>('/overview/needs-doing'));
+  useEffect(() => reload(), [path]);
   return (
-    <div class="workspace" ref={workspace} style={`--left: ${left}; --right: ${right}`}>
-      <Panel side="left" title="Needs doing" open={leftOpen} onToggle={() => setLeftOpen(!leftOpen)}>
-        <NeedsDoingWithDrop path={path} />
-      </Panel>
-      {leftOpen ? (
-        <Splitter side="left" width={widths.left} onResize={(w) => resize('left', w)} label="Resize the needs doing panel" />
-      ) : <span class="splitter-gap" />}
+    <Workspace
+      left={{
+        title: 'Needs doing',
+        count: needs.state === 'ready' ? needs.data.items.length : 0,
+        body: <><NeedsDoing result={needs} /><DropZone compact onAdded={reload} /></>,
+      }}
+      right={{ title: contextTitle(path), body: <ContextBody path={path} /> }}
+    >
       {children}
-      {rightOpen ? (
-        <Splitter side="right" width={widths.right} onResize={(w) => resize('right', w)} label="Resize the right panel" />
-      ) : <span class="splitter-gap" />}
-      <Panel side="right" title={contextTitle(path)} open={rightOpen} onToggle={() => setRightOpen(!rightOpen)}>
-        <ContextBody path={path} />
-      </Panel>
-    </div>
+    </Workspace>
   );
 }

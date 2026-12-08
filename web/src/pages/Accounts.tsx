@@ -3,7 +3,6 @@
 import { useState } from 'preact/hooks';
 import { api, type Account, type AccountType } from '../api';
 import { TYPE_WORDS } from '../data';
-import { Link } from '../router';
 import { Button, Checkbox, Field, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
 const ORDER: AccountType[] = ['asset', 'liability', 'equity', 'income', 'expense'];
@@ -14,14 +13,14 @@ export function Accounts() {
     () => api<{ data: Account[] }>(`/accounts?include_archived=${showArchived}`).then((r) => r.data),
     [showArchived],
   );
+  const [only, setOnly] = useState<AccountType>('income');
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
 
   return (
     <>
-      <p class="crumbs"><Link href="/settings">Settings</Link></p>
       <PageHeader
-        title="Chart of accounts"
-        intro="Everything you record lands in one of these. Your country's starter set covers most needs."
+        title="Accounts"
+        intro="Everything you record lands in one of these. The usual ones are already here."
         actions={!editing && <Button variant="primary" onClick={() => setEditing('new')}>Add an account</Button>}
       />
       {editing && (
@@ -33,17 +32,21 @@ export function Accounts() {
         />
       )}
       <div class="toolbar">
+        <div class="segmented" role="group" aria-label="Which accounts">
+          {ORDER.map((t) => (
+            <button key={t} type="button" class={only === t ? 'is-active' : ''} aria-pressed={only === t} onClick={() => setOnly(t)}>{TYPE_WORDS[t]}</button>
+          ))}
+        </div>
         <Checkbox label="Show archived accounts" checked={showArchived} onChecked={setShowArchived} />
       </div>
       <Loading result={result}>
         {() => {
           const accounts = (result as { data: Account[] }).data;
-          return ORDER.map((type) => {
+          return [only].map((type) => {
             const group = accounts.filter((a) => a.type === type);
-            if (!group.length) return null;
+            if (!group.length) return <p key={type} class="muted">None.</p>;
             return (
               <section key={type} class="account-group">
-                <h2 class="section-title">{TYPE_WORDS[type]}</h2>
                 <table class="table table--compact">
                   <tbody>
                     {group.map((a) => (

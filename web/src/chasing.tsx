@@ -5,8 +5,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { api, type Contact, type Doc } from './api';
 import { formatDay, today, useMoney } from './org';
 import { Link } from './router';
-import { Button, Checkbox, describe, formatDate, Loading, Notice, PageHeader, useLoad } from './ui';
-import { SideTabs } from './repeating';
+import { Button, Checkbox, describe, formatDate, Loading, Notice, useLoad } from './ui';
+import { SidePage } from './tabs';
 import { BASE } from './studio';
 
 interface OverdueInvoice {
@@ -42,9 +42,7 @@ export function Overdue() {
   const [outcome, setOutcome] = useState<RemindResult | null>(null);
 
   return (
-    <>
-      <PageHeader title="Sales" intro="Quotes, invoices and credit notes. Who owes you, and how late it is." />
-      <SideTabs side="sale" current="/overdue" />
+    <SidePage side="sale" current="/overdue">
       {error && <Notice tone="error">{error}</Notice>}
       {outcome && (
         <Notice tone={outcome.skipped.length ? 'info' : 'success'}>
@@ -148,7 +146,7 @@ export function Overdue() {
           );
         }}
       </Loading>
-    </>
+    </SidePage>
   );
 }
 

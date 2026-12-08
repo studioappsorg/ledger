@@ -7,7 +7,6 @@ import { Overdue } from '../chasing';
  * the top and the current screen below.
  */
 
-import { Opening } from './Opening';
 import type { JSX } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { api, type Organisation } from '../api';
@@ -21,15 +20,13 @@ import { match, usePath } from '../router';
 import { describe, Notice } from '../ui';
 import { Account } from './Account';
 import { Help } from './Help';
-import { Accounts } from './Accounts';
 import { ContactDetail } from './ContactDetail';
 import { Bank } from './Bank';
 import { Contacts } from './Contacts';
 import { DocumentDetail } from './DocumentDetail';
 import { DocumentEditor } from './DocumentEditor';
-import { Purchases, Sales } from './Documents';
+import { Documents } from './Documents';
 import { Designer } from './Designer';
-import { Designs } from './Designs';
 import { Home } from './Home';
 import { Inbox } from './Inbox';
 import { Items } from './Items';
@@ -39,7 +36,6 @@ import { SettingsPage } from './Settings';
 import { TransactionDetail } from './TransactionDetail';
 import { TransactionForm } from './TransactionForm';
 import { Transactions } from './Transactions';
-import { Users } from './Users';
 import { Welcome } from './Welcome';
 
 type Params = Record<string, string>;
@@ -54,16 +50,15 @@ const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/transactions/:id', (p) => <TransactionDetail key={p.id} id={p.id!} />],
   ['/contacts', () => <Contacts />],
   ['/contacts/:id', (p) => <ContactDetail key={p.id} id={p.id!} />],
+  ['/contacts/:id/:tab', (p) => <ContactDetail key={p.id} id={p.id!} />],
   ['/items', () => <Items />],
   ['/reports', () => <Reports />],
   ['/reports/:tab', () => <Reports />],
   ['/bank', () => <Bank />],
+  ['/bank/:tab', () => <Bank />],
   ['/inbox', () => <Inbox />],
   ['/settings', () => <SettingsPage />],
-  ['/settings/accounts', () => <Accounts />],
-  ['/settings/users', () => <Users />],
-  ['/settings/designs', () => <Designs />],
-  ['/settings/opening-balances', () => <Opening />],
+  ['/settings/:tab', () => <SettingsPage />],
   ['/overdue', () => <Overdue />],
   ['/repeating-invoices', () => <RepeatingList key="invoice" kind="invoice" />],
   ['/repeating-bills', () => <RepeatingList key="bill" kind="bill" />],
@@ -78,15 +73,11 @@ function documentPage(path: string): JSX.Element | null {
   const kind: KindInfo | null = parts[0] ? kindByPath(parts[0]) : null;
   if (!kind) return null;
   const related = new URLSearchParams(location.search).get('for') ?? undefined;
-  if (parts.length === 1) return kind.side === 'sale' ? <Sales key={kind.kind} kind={kind} /> : purchasesPage(kind);
+  if (parts.length === 1) return <Documents key={kind.kind} kind={kind} />;
   if (parts.length === 2 && parts[1] === 'new') return <DocumentEditor key={`${kind.kind}-new`} kind={kind} relatedTo={related} />;
   if (parts.length === 2) return <DocumentDetail key={parts[1]} kind={kind} id={parts[1]!} />;
   if (parts.length === 3 && parts[2] === 'edit') return <DocumentEditor key={`${parts[1]}-edit`} kind={kind} id={parts[1]!} />;
   return null;
-}
-
-function purchasesPage(kind: KindInfo): JSX.Element {
-  return <Purchases key={kind.kind} kind={kind} />;
 }
 
 export function Shell() {
@@ -143,7 +134,7 @@ function Books() {
 
   return (
     <OrgContext.Provider value={{ org, refresh }}>
-      <div class="shell">
+      <div class="shell shell--app">
         <AppBar />
         <SampleBanner />
         <SidePanels path={path}>

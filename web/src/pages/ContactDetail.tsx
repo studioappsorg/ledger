@@ -2,10 +2,11 @@ import { StatementCard } from '../chasing';
 /** One contact: their details, and archiving. */
 
 import { History } from '../audit';
+import { Tabs } from '@studioapps/ui';
 import { useEffect, useState } from 'preact/hooks';
 import { api, type Contact } from '../api';
 import { useOrg } from '../org';
-import { Link } from '../router';
+import { Link, usePath } from '../router';
 import { Button, Checkbox, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
 
 export type ContactDraft = Pick<
@@ -62,6 +63,7 @@ export function ContactFields({ draft, onChange, country }: { draft: ContactDraf
 
 export function ContactDetail({ id }: { id: string }) {
   const { org } = useOrg();
+  const path = usePath();
   const [result, reload] = useLoad(() => api<Contact>(`/contacts/${id}`), [id]);
   const [draft, setDraft] = useState<ContactDraft | null>(null);
   const [saved, setSaved] = useState(false);
@@ -92,6 +94,9 @@ export function ContactDetail({ id }: { id: string }) {
               }
             />
             {contact.archived && <Notice>Archived: hidden from lists, kept on past records.</Notice>}
+            <Tabs label={contact.name} address={path} tabs={[
+              [`/contacts/${id}`, 'Details', () => (
+                <>
             {draft && (
               <form class="card form-card wide" onSubmit={onSubmit}>
                 {error && <Notice tone="error">{error}</Notice>}
@@ -102,8 +107,11 @@ export function ContactDetail({ id }: { id: string }) {
                 </div>
               </form>
             )}
-            <StatementCard contact={contact} />
-            <History type="contact" id={id} />
+                </>
+              )],
+              [`/contacts/${id}/statement`, 'Statement', () => <StatementCard contact={contact} />],
+              [`/contacts/${id}/history`, 'History', () => <History type="contact" id={id} />],
+            ]} />
           </>
         );
       }}

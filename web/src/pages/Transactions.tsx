@@ -4,7 +4,8 @@ import { useState } from 'preact/hooks';
 import type { Transaction } from '../api';
 import { useLabels } from '../org';
 import { Link } from '../router';
-import { Button, EmptyState, Notice, PageHeader, usePaged } from '../ui';
+import { SidePage } from '../tabs';
+import { Button, EmptyState, Notice, usePaged } from '../ui';
 import { TransactionTable } from './Home';
 
 export function Transactions({ direction }: { direction: 'in' | 'out' }) {
@@ -18,20 +19,8 @@ export function Transactions({ direction }: { direction: 'in' | 'out' }) {
   const title = direction === 'in' ? words.receive : words.spend;
 
   return (
-    <>
-      <PageHeader
-        title={title}
-        intro={
-          direction === 'in'
-            ? 'Money received without an invoice: cash sales, interest, donations, owner contributions.'
-            : 'Money spent without a bill: card purchases, bank fees, small expenses.'
-        }
-        actions={
-          <Link href={direction === 'in' ? '/money-in/new' : '/money-out/new'} class="btn btn--primary">
-            {title}
-          </Link>
-        }
-      />
+    <SidePage side={direction === 'in' ? 'sale' : 'purchase'} current={direction === 'in' ? '/money-in' : '/money-out'}
+              actions={<Link href={direction === 'in' ? '/money-in/new' : '/money-out/new'} class="btn btn--primary">{title}</Link>}>
       <div class="toolbar">
         <label class="field">
           <span>From</span>
@@ -41,6 +30,9 @@ export function Transactions({ direction }: { direction: 'in' | 'out' }) {
           <span>To</span>
           <input type="date" value={to} onInput={(e) => setTo(e.currentTarget.value)} />
         </label>
+        <p class="muted small">{direction === 'in'
+          ? 'Money you got without sending an invoice: cash sales, interest, donations.'
+          : 'Money you spent without a bill: card purchases, bank fees, small things.'}</p>
       </div>
       {list.error && <Notice tone="error">{list.error}</Notice>}
       {list.state === 'loading' && <p class="muted">Loading…</p>}
@@ -55,6 +47,6 @@ export function Transactions({ direction }: { direction: 'in' | 'out' }) {
           <Button busy={list.loadingMore} onClick={list.more}>Show more</Button>
         </div>
       )}
-    </>
+    </SidePage>
   );
 }

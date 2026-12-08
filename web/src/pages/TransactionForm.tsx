@@ -102,7 +102,7 @@ function Form({
     return (
       <>
         <PageHeader title={title} />
-        <Notice tone="error">Add a bank account first, in Settings → Chart of accounts.</Notice>
+        <Notice tone="error">Add a bank account first, in Settings → Accounts.</Notice>
       </>
     );
   }

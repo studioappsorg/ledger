@@ -7,6 +7,7 @@ import { useState } from 'preact/hooks';
 import { api, type Aged, type BalanceSheet, type Form1099, type ProfitLoss, type ReportRow, type ScheduleC, type TaxWorksheet, type TrialBalance } from '../api';
 import { formatDay, today, useLabels, useMoney, useOrg } from '../org';
 import { Link, usePath } from '../router';
+import { TabPage } from '../tabs';
 import { Loading, Notice, PageHeader, useLoad } from '../ui';
 import { ExportCard, YearEnd } from './YearEnd';
 
@@ -61,11 +62,7 @@ export function Reports() {
   return (
     <>
       <PageHeader title="Reports" />
-      <nav class="tabs" aria-label="Reports">
-        {tabs.map(([key, label]) => (
-          <Link key={key} href={`/reports/${key}`} class={tab === key ? 'is-active' : undefined}>{label}</Link>
-        ))}
-      </nav>
+      <TabPage label="Reports" tabs={tabs.map(([key, label]): [string, string] => [`/reports/${key}`, label])} current={`/reports/${tab}`}>
       {tab === 'profit-loss' && <ProfitLossReport />}
       {tab === 'balance-sheet' && <BalanceSheetReport />}
       {tab === 'tax' && <TaxReport />}
@@ -81,6 +78,7 @@ export function Reports() {
       {tab === 'year-end' && <YearEnd />}
       {tab === 'audit' && <AuditTrailReport {...yearOf(org.year_end)} />}
       {tab === 'export' && <ExportCard range={yearOf(org.year_end)} />}
+      </TabPage>
     </>
   );
 }

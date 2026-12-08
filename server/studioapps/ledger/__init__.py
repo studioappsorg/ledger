@@ -1,3 +1,3 @@
 """StudioApps Ledger: free, self-hosted bookkeeping for people starting out."""
 
-__version__ = "0.15.3"
+__version__ = "0.16.0"
