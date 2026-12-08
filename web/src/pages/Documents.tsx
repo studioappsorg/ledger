@@ -3,27 +3,30 @@
  * at the top. One list component serves quotes, invoices and credits.
  */
 
-import type { Doc } from '../api';
+import { ServerPages } from '@studioapps/ui';
+import { api, type Doc } from '../api';
 import { capitalise, statusTone, type KindInfo } from '../docs';
 import { formatDay, useMoney } from '../org';
 import { Link } from '../router';
 import { SidePage } from '../tabs';
-import { Button, EmptyState, Notice, usePaged } from '../ui';
+import { describe, EmptyState } from '../ui';
 
 export function Documents({ kind }: { kind: KindInfo }) {
   const money = useMoney();
-  const list = usePaged<Doc>(`/${kind.path}`);
 
   return (
     <SidePage side={kind.side} current={`/${kind.path}`}
               actions={<Link href={`/${kind.path}/new`} class="btn btn--primary">New {kind.one}</Link>}>
-      {list.error && <Notice tone="error">{list.error}</Notice>}
-      {list.state === 'ready' && list.items.length === 0 && (
-        <EmptyState title={`No ${kind.many.toLowerCase()} yet`}>
-          <p class="muted"><Link href={`/${kind.path}/new`}>Create your first {kind.one}</Link>.</p>
-        </EmptyState>
-      )}
-      {list.items.length > 0 && (
+      <ServerPages<Doc>
+        of={kind.path} row={41} problem={describe}
+        load={(limit, offset) => api(`/${kind.path}?limit=${limit}&offset=${offset}`)}
+        empty={(
+          <EmptyState title={`No ${kind.many.toLowerCase()} yet`}>
+            <p class="muted"><Link href={`/${kind.path}/new`}>Create your first {kind.one}</Link>.</p>
+          </EmptyState>
+        )}
+      >
+        {(shown) => (
         <table class="table">
           <thead>
             <tr>
@@ -37,7 +40,7 @@ export function Documents({ kind }: { kind: KindInfo }) {
             </tr>
           </thead>
           <tbody>
-            {list.items.map((doc) => (
+            {shown.map((doc) => (
               <tr key={doc.id} class={doc.status === 'void' ? 'is-void' : undefined}>
                 <td><Link href={`/${kind.path}/${doc.id}`}>{doc.number ?? 'Draft'}</Link></td>
                 <td>{doc.contact.name}</td>
@@ -50,8 +53,8 @@ export function Documents({ kind }: { kind: KindInfo }) {
             ))}
           </tbody>
         </table>
-      )}
-      {list.hasMore && <div class="more"><Button busy={list.loadingMore} onClick={list.more}>Show more</Button></div>}
+        )}
+      </ServerPages>
     </SidePage>
   );
 }

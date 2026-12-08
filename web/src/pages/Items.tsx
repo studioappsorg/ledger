@@ -1,10 +1,12 @@
 /** Products and services: a price, an account and a tax code, so a line fills in with one pick. */
 
+import { Pages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { api, type Account, type Item, type TaxCode } from '../api';
 import { accountLabel, useLookupsReloadable } from '../data';
 import { useLabels, useMoney, useOrg } from '../org';
-import { Button, EmptyState, Field, Loading, Notice, PageHeader, Select, useSubmit } from '../ui';
+import { FormBox } from '../box';
+import { Button, EmptyState, Field, Loading, PageHeader, Select, useSubmit } from '../ui';
 
 interface ItemDraft {
   code: string;
@@ -55,7 +57,7 @@ export function Items() {
       <PageHeader
         title="Items"
         intro="What you sell and buy often. Picking an item fills in the account, price and tax."
-        actions={!editing && <Button variant="primary" onClick={() => setEditing('new')}>Add an item</Button>}
+        actions={<Button variant="primary" onClick={() => setEditing('new')}>Add an item</Button>}
       />
       <Loading result={lookups}>
         {() => {
@@ -72,11 +74,13 @@ export function Items() {
                   onCancel={() => { setEditing(null); setVersion((v) => v + 1); }}
                 />
               )}
-              {data.items.length === 0 && !editing ? (
+              {data.items.length === 0 ? (
                 <EmptyState title="No items yet">
                   <p class="muted">Items are optional. They save typing when the same things come up again and again.</p>
                 </EmptyState>
               ) : (
+                <Pages items={data.items} row={46}>
+                  {(shown) => (
                 <table class="table">
                   <thead>
                     <tr>
@@ -88,7 +92,7 @@ export function Items() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.items.map((item) => (
+                    {shown.map((item) => (
                       <tr key={item.id}>
                         <td>{item.code}</td>
                         <td>{item.name}</td>
@@ -101,6 +105,8 @@ export function Items() {
                     ))}
                   </tbody>
                 </table>
+                  )}
+                </Pages>
               )}
             </>
           );
@@ -143,9 +149,10 @@ function ItemForm({
   });
 
   return (
-    <form class="card form-card wide" onSubmit={onSubmit}>
-      <h2>{item ? `Edit ${item.name}` : 'New item'}</h2>
-      {error && <Notice tone="error">{error}</Notice>}
+    <FormBox title={item ? `Change ${item.name}` : 'Add an item'} action="Save" busy={busy} error={error} onSubmit={onSubmit} onClose={onCancel}
+             extra={item && (
+               <Button variant="danger" onClick={() => void api(`/items/${item.id}`, 'PATCH', { archived: true }).then(onDone)}>Archive</Button>
+             )}>
       <div class="form-grid form-grid--3">
         <Field label="Code" value={draft.code} onValue={(code) => set({ code })} hint="Short, e.g. CALLOUT" required />
         <Field label="Name" value={draft.name} onValue={(name) => set({ name })} required />
@@ -163,15 +170,6 @@ function ItemForm({
         <Select label="Account" value={draft.purchase_account} onValue={(purchase_account) => set({ purchase_account })} options={options(spend)} />
         {org.tax.registered && <Select label={words.tax} value={draft.purchase_tax_code} onValue={(purchase_tax_code) => set({ purchase_tax_code })} options={taxOptions} />}
       </div>
-      <div class="actions">
-        <Button type="submit" variant="primary" busy={busy}>Save</Button>
-        <Button onClick={onCancel}>Cancel</Button>
-        {item && (
-          <Button variant="danger" onClick={() => void api(`/items/${item.id}`, 'PATCH', { archived: true }).then(onDone)}>
-            Archive
-          </Button>
-        )}
-      </div>
-    </form>
+    </FormBox>
   );
 }

@@ -1,10 +1,12 @@
 /** Customers and suppliers: a searchable list, and a quick form to add one. */
 
+import { ServerPages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { api, type Contact } from '../api';
 import { useOrg } from '../org';
 import { Link, navigate } from '../router';
-import { Button, EmptyState, Notice, PageHeader, useDebounced, usePaged } from '../ui';
+import { FormBox } from '../box';
+import { Button, describe, EmptyState, PageHeader, useDebounced } from '../ui';
 import { ContactFields, emptyContact, type ContactDraft } from './ContactDetail';
 
 const KIND_WORDS = { customer: 'Customer', supplier: 'Supplier', both: 'Customer and supplier' };
@@ -17,14 +19,13 @@ export function Contacts() {
   const params = new URLSearchParams();
   if (search) params.set('q', search);
   if (kind) params.set('kind', kind);
-  const list = usePaged<Contact>(`/contacts?${params.toString()}`);
 
   return (
     <>
       <PageHeader
         title="Contacts"
         intro="The people and businesses you deal with."
-        actions={!adding && <Button variant="primary" onClick={() => setAdding(true)}>Add a contact</Button>}
+        actions={<Button variant="primary" onClick={() => setAdding(true)}>Add a contact</Button>}
       />
       {adding && <NewContact onCancel={() => setAdding(false)} />}
       <div class="toolbar">
@@ -35,13 +36,16 @@ export function Contacts() {
           <option value="supplier">Suppliers</option>
         </select>
       </div>
-      {list.error && <Notice tone="error">{list.error}</Notice>}
-      {list.state === 'ready' && list.items.length === 0 && (
-        <EmptyState title={search ? 'No matches' : 'No contacts yet'}>
-          <p class="muted">Add customers and suppliers so you can pick them when recording money in and out.</p>
-        </EmptyState>
-      )}
-      {list.items.length > 0 && (
+      <ServerPages<Contact>
+        of={params.toString()} row={42} problem={describe}
+        load={(limit, offset) => api(`/contacts?${params.toString()}&limit=${limit}&offset=${offset}`)}
+        empty={(
+          <EmptyState title={search || kind ? 'No matches' : 'No contacts yet'}>
+            <p class="muted">Add customers and suppliers so you can pick them when recording money in and out.</p>
+          </EmptyState>
+        )}
+      >
+        {(shown) => (
         <table class="table">
           <thead>
             <tr>
@@ -52,7 +56,7 @@ export function Contacts() {
             </tr>
           </thead>
           <tbody>
-            {list.items.map((c) => (
+            {shown.map((c) => (
               <tr key={c.id}>
                 <td><Link href={`/contacts/${c.id}`}>{c.name}</Link></td>
                 <td>{c.email}</td>
@@ -62,12 +66,8 @@ export function Contacts() {
             ))}
           </tbody>
         </table>
-      )}
-      {list.hasMore && (
-        <div class="more">
-          <Button busy={list.loadingMore} onClick={list.more}>Show more</Button>
-        </div>
-      )}
+        )}
+      </ServerPages>
     </>
   );
 }
@@ -87,14 +87,8 @@ function NewContact({ onCancel }: { onCancel: () => void }) {
       .finally(() => setBusy(false));
   };
   return (
-    <form class="card form-card wide" onSubmit={save}>
-      <h2>New contact</h2>
-      {error && <Notice tone="error">{error}</Notice>}
+    <FormBox title="Add a contact" action="Add contact" busy={busy} error={error} onSubmit={save} onClose={onCancel}>
       <ContactFields draft={draft} onChange={setDraft} country={org.country} />
-      <div class="actions">
-        <Button type="submit" variant="primary" busy={busy}>Add contact</Button>
-        <Button onClick={onCancel}>Cancel</Button>
-      </div>
-    </form>
+    </FormBox>
   );
 }

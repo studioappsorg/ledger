@@ -1,6 +1,8 @@
 /** Year end (closing stock, locking the year) and the exports for an accountant. */
 
+import { Steps } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
+import { Link } from '../router';
 import { api, type YearEndStatus } from '../api';
 import { formatDay, useLabels, useMoney, useOrg } from '../org';
 import { useSession } from '../session';
@@ -8,6 +10,7 @@ import { Button, Field, Loading, Notice, Select, useLoad, useSubmit } from '../u
 import { BASE } from '../studio';
 
 export function YearEnd() {
+  const [step, setStep] = useState(0);
   const [chosen, setChosen] = useState<string | null>(null);
   const [result, reload] = useLoad(
     () => api<YearEndStatus>(`/year-end${chosen ? `?year_end=${chosen}` : ''}`),
@@ -19,7 +22,8 @@ export function YearEnd() {
         const status = (result as { data: YearEndStatus }).data;
         return (
           <>
-            <section class="card report">
+            <Steps label="Year end" steps={['Which year', 'Stock', 'Accountant', 'Lock']} at={step} onStep={setStep} />
+            {step === 0 && <section class="card report">
               <Select
                 label="Financial year ending"
                 value={status.year_end}
@@ -30,9 +34,23 @@ export function YearEnd() {
                 {formatDay(status.year_start)} to {formatDay(status.year_end)}
                 {status.locked ? ' — locked.' : '.'}
               </p>
-            </section>
-            <ClosingStock key={status.year_end} status={status} onDone={reload} />
-            <LockYear status={status} />
+              <p class="small">Before you go on, check every line on <Link href="/bank">Bank</Link> up to {formatDay(status.year_end)} is matched.</p>
+            </section>}
+            {step === 1 && <ClosingStock key={status.year_end} status={status} onDone={reload} />}
+            {step === 2 && (
+              <section class="card">
+                <h2 class="card__title">Send it to your accountant</h2>
+                <p>Download everything for {formatDay(status.year_start)} to {formatDay(status.year_end)}, and email it to them.</p>
+                <div class="actions">
+                  <a class="btn btn--primary" href={`${BASE}/api/v1/export/accountant.zip?from=${status.year_start}&to=${status.year_end}`} download>Download everything (zip)</a>
+                </div>
+              </section>
+            )}
+            {step === 3 && <LockYear status={status} />}
+            <div class="step-buttons">
+              <Button disabled={step === 0} onClick={() => setStep(step - 1)}>‹ Back</Button>
+              {step < 3 && <Button variant="primary" onClick={() => setStep(step + 1)}>Next ›</Button>}
+            </div>
           </>
         );
       }}

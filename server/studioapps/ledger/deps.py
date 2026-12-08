@@ -242,18 +242,50 @@ def run_write(
 
 class Page:
     """Cursor pagination over ID order. IDs are time-sortable, so pages are
-    stable while new rows are being added."""
+    stable while new rows are being added.
+
+    Or, with `offset`, a screen's numbered pages: in the order people read the list, with how many
+    there are altogether (`total`)."""
 
     def __init__(
         self,
         cursor: Annotated[str | None, Query(description="`next_cursor` from the previous page")] = None,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        offset: Annotated[
+            int | None, Query(ge=0, description="Instead of a cursor: skip this many, and get `total` too")
+        ] = None,
     ) -> None:
         self.after = decode_cursor(cursor) if cursor else None
         self.limit = limit
+        self.offset = offset
+        self.total: int | None = None
+
+    def fetch(
+        self,
+        conn: sqlite3.Connection,
+        table: str,
+        conditions: list[str],
+        params: list[Any],
+        *,
+        order: str = "id DESC",
+        after: str = "id < ?",
+        reading: str | None = None,
+    ) -> list[sqlite3.Row]:
+        """The rows for this page. `reading` is the order for numbered pages, if it's different."""
+        if self.offset is None and self.after:
+            conditions, params = [*conditions, after], [*params, self.after]
+        where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
+        if self.offset is None:
+            sql = f"SELECT * FROM {table}{where} ORDER BY {order} LIMIT ?"
+            return conn.execute(sql, (*params, self.limit + 1)).fetchall()
+        self.total = int(conn.execute(f"SELECT COUNT(*) FROM {table}{where}", params).fetchone()[0])
+        sql = f"SELECT * FROM {table}{where} ORDER BY {reading or order} LIMIT ? OFFSET ?"
+        return conn.execute(sql, (*params, self.limit, self.offset)).fetchall()
 
     def result(self, rows: list[dict[str, Any]]) -> dict[str, Any]:
-        """Build the response from up to limit + 1 fetched rows."""
+        """Build the response from the rows `fetch` gave (up to limit + 1 of them)."""
+        if self.total is not None:
+            return {"data": rows, "next_cursor": None, "total": self.total}
         has_more = len(rows) > self.limit
         data = rows[: self.limit]
         return {"data": data, "next_cursor": encode_cursor(data[-1]["id"]) if has_more and data else None}

@@ -320,8 +320,10 @@ function DocumentsCard() {
         <Field label="Payment terms (days)" type="number" value={values.payment_terms_days} onValue={(payment_terms_days) => set({ payment_terms_days })} />
         <Field label="Quotes valid for (days)" type="number" value={values.quote_valid_days} onValue={(quote_valid_days) => set({ quote_valid_days })} />
       </div>
+      <div class="form-grid">
       <TextArea label="Address" rows={3} value={values.address} onValue={(address) => set({ address })} />
       <TextArea label="How to pay" rows={3} value={values.payment_details} onValue={(payment_details) => set({ payment_details })} hint="Your bank details, printed on invoices." />
+      </div>
       <div class="actions"><Button type="submit" variant="primary" busy={busy}>Save</Button></div>
     </form>
   );

@@ -2,7 +2,7 @@ import { StatementCard } from '../chasing';
 /** One contact: their details, and archiving. */
 
 import { History } from '../audit';
-import { Tabs } from '@studioapps/ui';
+import { Tabs, type Tab } from '@studioapps/ui';
 import { useEffect, useState } from 'preact/hooks';
 import { api, type Contact } from '../api';
 import { useOrg } from '../org';
@@ -109,8 +109,8 @@ export function ContactDetail({ id }: { id: string }) {
             )}
                 </>
               )],
-              [`/contacts/${id}/statement`, 'Statement', () => <StatementCard contact={contact} />],
-              [`/contacts/${id}/history`, 'History', () => <History type="contact" id={id} />],
+              ...(contact.kind === 'supplier' ? [] : [[`/contacts/${id}/statement`, 'Statement', () => <StatementCard contact={contact} />] as Tab]),
+              [`/contacts/${id}/history`, 'History', () => <History type="contact" id={id} shown />],
             ]} />
           </>
         );

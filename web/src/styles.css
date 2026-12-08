@@ -955,3 +955,11 @@ a.btn--primary { color: #fff; }
 .shell--app .content .table--plain td:first-child { white-space: normal; padding-left: 0; }
 .shell--app .content .table--plain th:first-child { padding-left: 0; }
 .table .day { white-space: nowrap; }
+
+/* ---- Boxes and steps (0.17) --------------------------------------------- */
+.ui-modal .form h3 { margin: 6px 0 -4px; font-size: 14px; }
+.ui-modal__body > p { margin: 0; }
+.step-buttons { display: flex; justify-content: space-between; margin-top: 14px; }
+.ui-tabpage__page > .segmented, .opening .segmented { margin-bottom: 12px; }
+.opening .ui-steps, .ui-tabpage__page > .ui-steps { padding: 0 0 8px; margin-bottom: 4px; }
+.ui-tabpage__page > .ui-steps { margin-bottom: 12px; }

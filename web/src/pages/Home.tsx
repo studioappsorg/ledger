@@ -1,5 +1,6 @@
 /** Home: what's in the bank, this month at a glance, and the latest entries. */
 
+import { Pages } from '@studioapps/ui';
 import { api, type Account, type Page, type Transaction, type TrialBalance } from '../api';
 import { formatDay, today, useLabels, useMoney, useOrg, sum } from '../org';
 import { Link } from '../router';
@@ -23,7 +24,7 @@ export function Home() {
       api<{ data: Account[] }>('/accounts').then((r) => r.data),
       api<TrialBalance>(`/reports/trial-balance?as_at=${day}`),
       api<Page<Transaction>>(`/transactions?from=${monthStart}&to=${day}&limit=200`),
-      api<Page<Transaction>>('/transactions?limit=8'),
+      api<Page<Transaction>>('/transactions?limit=8&offset=0'),
     ]);
     const balances = new Map(tb.accounts.map((row) => [row.account.id, row.debit ?? (row.credit ? `-${row.credit}` : '0')]));
     const live = month.data.filter((t) => !t.voided);
@@ -76,7 +77,7 @@ export function Home() {
                   </p>
                 </EmptyState>
               ) : (
-                <TransactionTable rows={data.recent} />
+                <Pages items={data.recent} row={41}>{(shown) => <TransactionTable rows={shown} />}</Pages>
               )}
             </>
           );
@@ -105,7 +106,7 @@ export function TransactionTable({ rows, showDirection = true }: { rows: Transac
         <tbody>
           {rows.map((t) => (
             <tr key={t.id} class={t.voided ? 'is-void' : undefined}>
-              <td>{formatDay(t.date)}</td>
+              <td class="day">{formatDay(t.date)}</td>
               <td>
                 <Link href={`/transactions/${t.id}`}>{t.description || t.lines[0]?.description || t.lines[0]?.account.name}</Link>
                 {t.voided && <span class="badge">Void</span>}

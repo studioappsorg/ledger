@@ -225,13 +225,7 @@ def list_transactions(
         if value:
             conditions.append(clause)
             params.append(value)
-    if page.after:
-        conditions.append("id < ?")
-        params.append(page.after)
-    where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
-    rows = conn.execute(
-        f"SELECT * FROM transactions{where} ORDER BY id DESC LIMIT ?", (*params, page.limit + 1)
-    ).fetchall()
+    rows = page.fetch(conn, "transactions", conditions, params, reading="date DESC, id DESC")
     return page.result([public(conn, row) for row in rows])
 
 

@@ -4,6 +4,7 @@
  * nothing is left, the books agree with the bank.
  */
 
+import { Pages } from '@studioapps/ui';
 import { useEffect, useState } from 'preact/hooks';
 import { api, uploadForm, type Account, type BankAccountStatus, type BankLine, type BankRule, type TaxCode } from '../api';
 import { accountLabel, TYPE_WORDS } from '../data';
@@ -92,9 +93,15 @@ function AccountLines({ status, onChange, onNotice }: { status: BankAccountStatu
           }
           return (
             <div class="bank-lines">
-              {data.map((line) => (
-                <LineCard key={line.id} line={line} lookups={lookups.state === 'ready' ? lookups.data : null} act={act} />
-              ))}
+              <Pages items={data} row={96} head={40}>
+                {(shown) => (
+                  <div class="bank-lines">
+                    {shown.map((line) => (
+                      <LineCard key={line.id} line={line} lookups={lookups.state === 'ready' ? lookups.data : null} act={act} />
+                    ))}
+                  </div>
+                )}
+              </Pages>
               <div class="actions">
                 <Button onClick={() => act(api<{ created: number }>(`/bank-accounts/${status.account.id}/apply-rules`, 'POST').then((r) => onNotice(`${r.created} recorded by rules.`)))}>
                   Apply rules
@@ -134,7 +141,7 @@ function LineCard({ line, lookups, act }: {
   };
 
   return (
-    <div class="card bank-line">
+    <div class="card bank-line" data-opened={recording || undefined}>
       <div class="bank-line__head">
         <span class="muted">{formatDay(line.date)}</span>
         <strong class="bank-line__desc">{line.description}</strong>

@@ -1,11 +1,13 @@
 /** Getting paid: the overdue list with reminders, an invoice's reminder, and a customer's
  * statement. */
 
+import { Pages } from '@studioapps/ui';
 import { useEffect, useState } from 'preact/hooks';
 import { api, type Contact, type Doc } from './api';
 import { formatDay, today, useMoney } from './org';
 import { Link } from './router';
 import { Button, Checkbox, describe, formatDate, Loading, Notice, useLoad } from './ui';
+import { ask, FormBox } from './box';
 import { SidePage } from './tabs';
 import { BASE } from './studio';
 
@@ -79,6 +81,8 @@ export function Overdue() {
                   attached. You can also remind about one invoice, with your own words, from the invoice itself.
                 </p>
                 {!email_ready && <Notice>Set up email first (Settings → Email) to send reminders.</Notice>}
+                <Pages items={data} row={46} head={110}>
+                {(shown) => (
                 <table class="table table--plain overdue">
                   <thead>
                     <tr>
@@ -92,7 +96,7 @@ export function Overdue() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.map((d) => (
+                    {shown.map((d) => (
                       <tr key={d.contact.id}>
                         <td>
                           <input
@@ -122,13 +126,15 @@ export function Overdue() {
                     ))}
                   </tbody>
                 </table>
+                )}
+                </Pages>
                 <div class="actions">
                   <Button
                     variant="primary"
                     busy={busy}
                     disabled={!email_ready || selected.size === 0}
-                    onClick={() => {
-                      if (!confirm(`Email reminders to ${selected.size} customer${selected.size === 1 ? '' : 's'}?`)) return;
+                    onClick={async () => {
+                      if (!(await ask(`Email ${selected.size} reminder${selected.size === 1 ? '' : 's'}?`, 'Send', 'Each customer gets one friendly email, with their statement attached.'))) return;
                       setBusy(true);
                       setError(null);
                       setOutcome(null);
@@ -168,14 +174,10 @@ export function ReminderPanel({ doc, onSent, onCancel }: { doc: Doc; onSent: (to
     api<Draft>(`/invoices/${doc.id}/reminder`).then(setDraft).catch((e: unknown) => setError(describe(e)));
   }, [doc.id]);
   return (
-    <section class="card form-card reminder">
-      <h2>Send a reminder</h2>
-      {error && <Notice tone="error">{error}</Notice>}
-      {!draft && !error && <p class="muted">Loading…</p>}
-      {draft && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
+    <FormBox title="Send a reminder" action="Send reminder" busy={busy} disabled={!draft} error={error} onClose={onCancel}
+             onSubmit={(e) => {
+               e.preventDefault();
+               if (!draft) return;
             setBusy(true);
             setError(null);
             api(`/invoices/${doc.id}/remind`, 'POST', {
@@ -187,8 +189,10 @@ export function ReminderPanel({ doc, onSent, onCancel }: { doc: Doc; onSent: (to
               .then(() => onSent(draft.to))
               .catch((err: unknown) => setError(describe(err)))
               .finally(() => setBusy(false));
-          }}
-        >
+             }}>
+      {!draft && !error && <p class="muted">Loading…</p>}
+      {draft && (
+        <>
           {draft.reminders > 0 && (
             <p class="muted small">
               Reminded {draft.reminders === 1 ? 'once' : `${draft.reminders} times`}, last on {formatDate(draft.reminded_at)}.
@@ -204,13 +208,9 @@ export function ReminderPanel({ doc, onSent, onCancel }: { doc: Doc; onSent: (to
             <textarea rows={10} value={draft.text} onInput={(e) => setDraft({ ...draft, text: e.currentTarget.value })} />
           </label>
           <Checkbox label="Attach their statement too" hint="The invoice is always attached." checked={statement} onChecked={setStatement} />
-          <div class="actions">
-            <Button type="submit" variant="primary" busy={busy}>Send reminder</Button>
-            <Button onClick={onCancel}>Cancel</Button>
-          </div>
-        </form>
+        </>
       )}
-    </section>
+    </FormBox>
   );
 }
 

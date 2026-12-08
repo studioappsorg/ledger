@@ -1,11 +1,13 @@
 /** Repeating invoices and bills: the lists (a tab in Sales and Purchases), one repeat's
  * schedule and lines, and setting one up from an invoice or bill. */
 
+import { Pages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { api, type Doc } from './api';
 import { capitalise, KINDS } from './docs';
 import { formatDay, useMoney } from './org';
 import { Link, navigate } from './router';
+import { ask, FormBox } from './box';
 import { SidePage } from './tabs';
 import { Button, describe, EmptyState, Loading, Notice, PageHeader, useLoad } from './ui';
 
@@ -66,6 +68,8 @@ export function RepeatingList({ kind }: { kind: 'invoice' | 'bill' }) {
               </EmptyState>
             );
           return (
+            <Pages items={rows} row={44}>
+              {(shown) => (
             <table class="table">
               <thead>
                 <tr>
@@ -78,7 +82,7 @@ export function RepeatingList({ kind }: { kind: 'invoice' | 'bill' }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {shown.map((r) => (
                   <tr key={r.id} class={r.status === 'ended' ? 'is-void' : undefined}>
                     <td>
                       <Link href={`/repeating/${r.id}`}>{r.name || 'Untitled'}</Link>
@@ -94,6 +98,8 @@ export function RepeatingList({ kind }: { kind: 'invoice' | 'bill' }) {
                 ))}
               </tbody>
             </table>
+              )}
+            </Pages>
           );
         }}
       </Loading>
@@ -194,20 +200,9 @@ export function RepeatPanel({ doc, onCancel }: { doc: Doc; onCancel: () => void 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <section class="card form-card repeat-panel">
-      <h2>Repeat this {kind}</h2>
-      <p class="muted small">
-        Makes a new {kind} for {doc.contact.name} with the same lines on each date. In a line's description,{' '}
-        <code>{'{month}'}</code> becomes the month it's for ("Rent for {'{month}'}" → "Rent for {new Date(`${values.date}T00:00:00Z`).toLocaleString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}").
-      </p>
-      {error && <Notice tone="error">{error}</Notice>}
-      <label class="field"><span>Name</span><input value={name} onInput={(e) => setName(e.currentTarget.value)} placeholder="Shop rent" /></label>
-      <ScheduleFields values={values} onChange={setValues} kind={kind} dateLabel="First one on" />
-      <div class="actions">
-        <Button
-          variant="primary"
-          busy={busy}
-          onClick={() => {
+    <FormBox title={`Repeat this ${kind}`} action="Set it up" busy={busy} error={error} onClose={onCancel}
+             onSubmit={(event) => {
+               event.preventDefault();
             setBusy(true);
             setError(null);
             api<Repeat>('/repeats', 'POST', {
@@ -223,13 +218,14 @@ export function RepeatPanel({ doc, onCancel }: { doc: Doc; onCancel: () => void 
             })
               .then((r) => navigate(`/repeating/${r.id}`))
               .catch((e: unknown) => { setError(describe(e)); setBusy(false); });
-          }}
-        >
-          Set it up
-        </Button>
-        <Button onClick={onCancel}>Cancel</Button>
-      </div>
-    </section>
+             }}>
+      <p class="muted small">
+        Makes a new {kind} for {doc.contact.name} with the same lines on each date. In a line's description,{' '}
+        <code>{'{month}'}</code> becomes the month it's for ("Rent for {'{month}'}" → "Rent for {new Date(`${values.date}T00:00:00Z`).toLocaleString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}").
+      </p>
+      <label class="field"><span>Name</span><input value={name} onInput={(e) => setName(e.currentTarget.value)} placeholder="Shop rent" /></label>
+      <ScheduleFields values={values} onChange={setValues} kind={kind} dateLabel="First one on" />
+    </FormBox>
   );
 }
 
@@ -289,7 +285,7 @@ export function RepeatDetail({ id }: { id: string }) {
                 <Button onClick={startEdit}>Change</Button>
                 {r.status === 'active' && <Button busy={busy} onClick={() => patch({ status: 'paused' }, 'Paused: nothing is made until you resume it.')}>Pause</Button>}
                 {r.status === 'paused' && <Button variant="primary" busy={busy} onClick={() => patch({ status: 'active' }, 'Resumed.')}>Resume</Button>}
-                <Button variant="danger" busy={busy} onClick={() => confirm('End this repeat? Nothing more is made, and it can\'t be restarted.') && patch({ status: 'ended' }, 'Ended.')}>End</Button>
+                <Button variant="danger" busy={busy} onClick={async () => { if (await ask('End this repeat?', 'End it', "Nothing more is made, and it can't be restarted.")) void patch({ status: 'ended' }, 'Ended.'); }}>End</Button>
               </div>
             )}
 

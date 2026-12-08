@@ -1,11 +1,12 @@
 /** Money in, or money out: the list, newest first. */
 
 import { useState } from 'preact/hooks';
-import type { Transaction } from '../api';
+import { ServerPages } from '@studioapps/ui';
+import { api, type Transaction } from '../api';
 import { useLabels } from '../org';
 import { Link } from '../router';
 import { SidePage } from '../tabs';
-import { Button, EmptyState, Notice, usePaged } from '../ui';
+import { describe, EmptyState } from '../ui';
 import { TransactionTable } from './Home';
 
 export function Transactions({ direction }: { direction: 'in' | 'out' }) {
@@ -15,7 +16,6 @@ export function Transactions({ direction }: { direction: 'in' | 'out' }) {
   const query = new URLSearchParams({ direction });
   if (from) query.set('from', from);
   if (to) query.set('to', to);
-  const list = usePaged<Transaction>(`/transactions?${query.toString()}`);
   const title = direction === 'in' ? words.receive : words.spend;
 
   return (
@@ -34,19 +34,17 @@ export function Transactions({ direction }: { direction: 'in' | 'out' }) {
           ? 'Money you got without sending an invoice: cash sales, interest, donations.'
           : 'Money you spent without a bill: card purchases, bank fees, small things.'}</p>
       </div>
-      {list.error && <Notice tone="error">{list.error}</Notice>}
-      {list.state === 'loading' && <p class="muted">Loading…</p>}
-      {list.state === 'ready' && list.items.length === 0 && (
-        <EmptyState title="Nothing recorded yet">
-          <p class="muted">Anything you record shows here, newest first.</p>
-        </EmptyState>
-      )}
-      {list.items.length > 0 && <TransactionTable rows={list.items} showDirection={false} />}
-      {list.hasMore && (
-        <div class="more">
-          <Button busy={list.loadingMore} onClick={list.more}>Show more</Button>
-        </div>
-      )}
+      <ServerPages<Transaction>
+        of={query.toString()} row={41} problem={describe}
+        load={(limit, offset) => api(`/transactions?${query.toString()}&limit=${limit}&offset=${offset}`)}
+        empty={(
+          <EmptyState title={from || to ? 'Nothing between those dates' : 'Nothing recorded yet'}>
+            <p class="muted">Anything you record shows here, newest first.</p>
+          </EmptyState>
+        )}
+      >
+        {(shown) => <TransactionTable rows={shown} showDirection={false} />}
+      </ServerPages>
     </SidePage>
   );
 }

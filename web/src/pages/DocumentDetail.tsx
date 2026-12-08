@@ -6,6 +6,7 @@ import { capitalise, KINDS, statusTone, type KindInfo } from '../docs';
 import { formatDay, today, useLabels, useMoney } from '../org';
 import { Link, navigate } from '../router';
 import { Button, describe, Field, Loading, Notice, PageHeader, Select, useLoad } from '../ui';
+import { ask, FormBox } from '../box';
 import { Attachments } from './Attachments';
 import { ReminderPanel } from '../chasing';
 import { RepeatPanel } from '../repeating';
@@ -94,15 +95,15 @@ export function DocumentDetail({ kind, id }: { kind: KindInfo; id: string }) {
                 </Button>
               )}
               {doc.status === 'draft' && !doc.number && (
-                <Button variant="danger" busy={busy} onClick={() => {
-                  if (!confirm('Delete this draft?')) return;
+                <Button variant="danger" busy={busy} onClick={async () => {
+                  if (!(await ask('Delete this draft?', 'Delete'))) return;
                   api(`/${kind.path}/${id}`, 'DELETE').then(() => navigate(`/${kind.path}`)).catch((e: unknown) => setError(describe(e)));
                 }}>
                   Delete
                 </Button>
               )}
               {doc.status !== 'void' && !(doc.status === 'draft' && !doc.number) && doc.status !== 'invoiced' && (
-                <Button variant="danger" busy={busy} onClick={() => confirm(`Void ${title}? It stays on record.`) && act(() => api(`/${kind.path}/${id}/void`, 'POST', {}), 'Voided.')}>
+                <Button variant="danger" busy={busy} onClick={async () => { if (await ask(`Void ${title}?`, 'Void it', 'It stays on record, marked void.')) act(() => api(`/${kind.path}/${id}/void`, 'POST', {}), 'Voided.'); }}>
                   Void
                 </Button>
               )}
@@ -177,7 +178,7 @@ export function DocumentDetail({ kind, id }: { kind: KindInfo; id: string }) {
                         <td class="num">{money(p.amount)}</td>
                         <td class="cell-actions">
                           {p.type === 'payment' && !p.void && (
-                            <Button busy={busy} onClick={() => confirm('Void this payment? The amount will be owing again.') && act(() => api(`/payments/${p.id}/void`, 'POST', {}), 'Payment voided.')}>
+                            <Button busy={busy} onClick={async () => { if (await ask('Void this payment?', 'Void it', 'The amount will be owing again.')) act(() => api(`/payments/${p.id}/void`, 'POST', {}), 'Payment voided.'); }}>
                               Void
                             </Button>
                           )}
@@ -214,16 +215,14 @@ function PaymentForm({ kind, doc, onDone, onCancel }: { kind: KindInfo; doc: Doc
       .finally(() => setBusy(false));
   };
   return (
-    <form class="card form-card wide" onSubmit={submit}>
-      <h2>{kind.side === 'sale' ? 'Payment received' : 'Payment made'}</h2>
-      {error && <Notice tone="error">{error}</Notice>}
+    <FormBox title={kind.side === 'sale' ? 'Payment received' : 'Payment made'} action="Save payment" busy={busy} error={error} onSubmit={submit} onClose={onCancel}>
       <Loading result={banks}>
         {() => (
           <div class="form-grid form-grid--3">
             <Field label="Date" type={'date' as 'text'} value={date} onValue={setDate} required />
             <Select
               label={kind.side === 'sale' ? 'Paid into' : 'Paid from'}
-              value={bank}
+              value={bank || ((banks as { data: Account[] }).data[0]?.id ?? '')}
               onValue={setBank}
               options={(banks as { data: Account[] }).data.map((b) => [b.id, b.name])}
             />
@@ -231,12 +230,8 @@ function PaymentForm({ kind, doc, onDone, onCancel }: { kind: KindInfo; doc: Doc
           </div>
         )}
       </Loading>
-      <Field label="Reference" value={reference} onValue={setReference} />
-      <div class="actions">
-        <Button type="submit" variant="primary" busy={busy}>Save payment</Button>
-        <Button onClick={onCancel}>Cancel</Button>
-      </div>
-    </form>
+      <Field label="Reference (optional)" value={reference} onValue={setReference} />
+    </FormBox>
   );
 }
 
@@ -255,7 +250,7 @@ function ApplyCredit({ kind, doc, onDone }: { kind: KindInfo; doc: Doc; onDone: 
     }}>
       <h2>Use this credit</h2>
       {error && <Notice tone="error">{error}</Notice>}
-      <Select label={`Against ${target.one}`} value={choice} onValue={setChoice} options={open.data.map((d) => [d.id, `${d.number} · ${d.balance} owing`])} />
+      <Select label={`Against ${target.one}`} value={choice || open.data[0]!.id} onValue={setChoice} options={open.data.map((d) => [d.id, `${d.number} · ${d.balance} owing`])} />
       <div class="actions"><Button type="submit" variant="primary">Apply</Button></div>
     </form>
   );
