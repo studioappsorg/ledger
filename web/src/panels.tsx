@@ -5,6 +5,7 @@
  * Each is resized by dragging its edge and folds away; both stay as you left them.
  */
 
+import { HowToPanel } from './howto';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, type Doc, type Page, type Transaction } from './api';
@@ -340,30 +341,6 @@ function TaxCalculator() {
   );
 }
 
-const SECTION_HELP: Array<[RegExp, string, string]> = [
-  [/^\/bank/, 'Matching the bank', 'Import a statement, then deal with each line: accept the suggested match, pay an invoice or bill from it, record it, or ignore it. Make a rule for lines that repeat, like bank fees.'],
-  [/^\/reports\/tax/, 'The return', 'These are the figures for each box. Enter them on the return, then lock the period in Settings so they can\'t change.'],
-  [/^\/reports\/year-end/, 'The year end', 'Match the bank up to the year end, enter closing stock if you sell goods, send your accountant the files, then lock the year.'],
-  [/^\/reports/, 'Reports', 'Every report works from the same books, so they always agree. Download any of them for your accountant from "For your accountant".'],
-  [/^\/(quotes|invoices|credit-notes)/, 'Sales', 'Quotes become invoices with one click. Approve an invoice to number it and send it; record payments against it when the money arrives.'],
-  [/^\/(bills|supplier-credits)/, 'Purchases', 'Enter a supplier\'s bill when it arrives and pay it later. Attach their PDF so it\'s with the bill.'],
-  [/^\/contacts/, 'Contacts', 'Customers and suppliers. Open one to see what they owe you, or you owe them.'],
-  [/^\/items/, 'Items', 'Things you sell or buy often, with their price, account and tax code, so invoices fill themselves in.'],
-  [/^\/settings/, 'Settings', 'Lock a period once its return is filed. Owners can add logins and start new sets of books here.'],
-];
-
-function SectionHelp({ path }: { path: string }) {
-  const found = SECTION_HELP.find(([pattern]) => pattern.test(path));
-  if (!found) return null;
-  return (
-    <div class="glance">
-      <h4>{found[1]}</h4>
-      <p class="small">{found[2]}</p>
-      <p class="small"><Link href="/help">More help</Link></p>
-    </div>
-  );
-}
-
 /** Needs doing, which also takes receipts dropped on it (they go to the inbox). */
 function NeedsDoingWithDrop({ path }: { path: string }) {
   const [version, setVersion] = useState(0);
@@ -379,21 +356,26 @@ function contextTitle(path: string): string {
   const parts = path.split('/').filter(Boolean);
   if (parts.length === 2 && kindByPath(parts[0]!) && parts[1] !== 'new') return 'Contact';
   if (parts[0] === 'contacts' && parts[1]) return 'At a glance';
-  return 'Handy';
+  return 'How to';
+}
+
+/** Under what's on screen, with its own heading. */
+function HowToBelow({ path }: { path: string }) {
+  return <div class="glance"><h4>How to</h4><HowToPanel path={path} /></div>;
 }
 
 function ContextBody({ path }: { path: string }) {
   const parts = path.split('/').filter(Boolean);
   const first = parts[0] ?? '';
   if (parts.length === 2 && kindByPath(first) && parts[1] !== 'new') {
-    return <DocumentContext key={path} kindPath={first} id={parts[1]!} />;
+    return <><DocumentContext key={path} kindPath={first} id={parts[1]!} /><HowToBelow path={path} /></>;
   }
-  if (first === 'contacts' && parts[1]) return <ContactGlance key={parts[1]} contactId={parts[1]} />;
+  if (first === 'contacts' && parts[1]) return <><ContactGlance key={parts[1]} contactId={parts[1]} /><HowToBelow path={path} /></>;
   return (
     <>
+      <HowToPanel path={path} />
       {(first === 'money-in' || first === 'money-out') && <RecentEntries direction={first === 'money-in' ? 'in' : 'out'} />}
       <TaxCalculator />
-      <SectionHelp path={path} />
     </>
   );
 }
