@@ -1,4 +1,4 @@
-/** Create or change a draft quote, invoice or credit (and from 0.6, bill). */
+/** A box to create or change a draft quote, invoice or credit (and from 0.6, bill). */
 
 import { fileInboxItem, FromInbox, inboxParam } from '../inbox';
 import { useEffect, useState } from 'preact/hooks';
@@ -6,8 +6,10 @@ import { api, type Account, type Doc } from '../api';
 import { accountLabel, TYPE_WORDS, useLookups, type Lookups } from '../data';
 import type { KindInfo } from '../docs';
 import { sum, today, useLabels, useMoney, useOrg } from '../org';
+import { FormBox } from '../box';
 import { navigate } from '../router';
-import { Button, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
+import { Field, Notice, Select, TextArea, useLoad, useSubmit } from '../ui';
+import { WhileLoading } from './TransactionForm';
 
 interface LineDraft {
   key: number;
@@ -22,20 +24,33 @@ interface LineDraft {
 let nextKey = 1;
 const blank = (): LineDraft => ({ key: nextKey++, item: '', description: '', quantity: '1', unit_price: '', account: '', tax_code: '' });
 
-export function DocumentEditor({ kind, id, relatedTo }: { kind: KindInfo; id?: string; relatedTo?: string }) {
+export function DocumentEditor({ kind, id, relatedTo, onSaved, onClose }: {
+  kind: KindInfo;
+  id?: string;
+  relatedTo?: string;
+  onSaved: () => void;
+  onClose: () => void;
+}) {
   const lookups = useLookups();
   const [existing] = useLoad(() => (id ? api<Doc>(`/${kind.path}/${id}`) : Promise.resolve(null)), [id]);
   const [related] = useLoad(
     () => (relatedTo ? api<Doc>(`/${kind.side === 'sale' ? 'invoices' : 'bills'}/${relatedTo}`) : Promise.resolve(null)),
     [relatedTo],
   );
-  if (lookups.state !== 'ready') return <Loading result={lookups}>{() => null}</Loading>;
-  if (existing.state !== 'ready') return <Loading result={existing}>{() => null}</Loading>;
-  if (related.state !== 'ready') return <Loading result={related}>{() => null}</Loading>;
-  return <Editor kind={kind} data={lookups.data} existing={existing.data} related={related.data} />;
+  if (lookups.state !== 'ready') return <WhileLoading result={lookups} onClose={onClose} />;
+  if (existing.state !== 'ready') return <WhileLoading result={existing} onClose={onClose} />;
+  if (related.state !== 'ready') return <WhileLoading result={related} onClose={onClose} />;
+  return <Editor kind={kind} data={lookups.data} existing={existing.data} related={related.data} onSaved={onSaved} onClose={onClose} />;
 }
 
-function Editor({ kind, data, existing, related }: { kind: KindInfo; data: Lookups; existing: Doc | null; related: Doc | null }) {
+function Editor({ kind, data, existing, related, onSaved, onClose }: {
+  kind: KindInfo;
+  data: Lookups;
+  existing: Doc | null;
+  related: Doc | null;
+  onSaved: () => void;
+  onClose: () => void;
+}) {
   const { org } = useOrg();
   const words = useLabels();
   const money = useMoney();
@@ -111,16 +126,15 @@ function Editor({ kind, data, existing, related }: { kind: KindInfo; data: Looku
       ? await api<Doc>(`/${kind.path}/${existing.id}`, 'PUT', body)
       : await api<Doc>(`/${kind.path}`, 'POST', body);
     if (fromInbox && !existing) await fileInboxItem(fromInbox, 'document', saved.id);
+    onSaved();
     navigate(`/${kind.path}/${saved.id}`, { replace: true });
   });
 
   const heading = existing ? `Edit ${existing.number ?? `draft ${kind.one}`}` : `New ${kind.one}`;
   return (
-    <>
-      <PageHeader title={heading} intro={related ? `For ${related.number} · ${related.contact.name}` : undefined} />
-      {fromInbox && !existing && <FromInbox id={fromInbox} />}
-      <form class="card form-card wide" onSubmit={onSubmit}>
-        {error && <Notice tone="error">{error}</Notice>}
+    <FormBox wide title={heading} intro={related ? `For ${related.number} · ${related.contact.name}` : undefined}
+             action="Save draft" busy={busy} disabled={!contact} error={error} onSubmit={onSubmit} onClose={onClose}>
+        {fromInbox && !existing && <FromInbox id={fromInbox} />}
         <div class="form-grid form-grid--3">
           <Select
             label={sale ? 'Customer' : 'Supplier'}
@@ -217,11 +231,6 @@ function Editor({ kind, data, existing, related }: { kind: KindInfo; data: Looku
           <Field label="Reference" value={reference} onValue={setReference} hint={sale ? "The customer's order number, if they gave one." : "The supplier's invoice number."} />
           <TextArea label="Notes" rows={2} value={notes} onValue={setNotes} hint={sale ? 'Printed on the PDF.' : undefined} />
         </div>
-        <div class="actions">
-          <Button type="submit" variant="primary" busy={busy} disabled={!contact}>Save draft</Button>
-          <Button onClick={() => history.back()}>Cancel</Button>
-        </div>
-      </form>
-    </>
+    </FormBox>
   );
 }

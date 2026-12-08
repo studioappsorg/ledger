@@ -11,8 +11,6 @@ import { useSession } from './session';
 import { useTheme } from './theme';
 import { HUB } from './studio';
 
-export const SETTINGS_REASON = 'Only owners can change settings. Ask your account owner.';
-
 /** The logo. As a link it goes to the home screen. */
 export function Brand({ link = false }: { link?: boolean }) {
   const mark = (
@@ -47,7 +45,8 @@ export function AppBar() {
     { href: '/contacts', label: 'Contacts' },
     { href: '/items', label: 'Items' },
     { href: '/reports', label: 'Reports' },
-    { href: '/settings', label: 'Settings' },
+    // Only owners can change settings (the server checks too).
+    ...(session.user.role === 'owner' ? [{ href: '/settings', label: 'Settings' }] : []),
   ];
   const isCurrent = (item: Link_): boolean => current(item.href, item.also);
 
@@ -56,25 +55,17 @@ export function AppBar() {
       <Brand link />
       <EntitySwitcher />
       <nav aria-label="Main" class="app-bar__nav">
-        {nav.map((item) =>
-          item.href === '/settings' && session.user.role !== 'owner' ? (
-            // Everyone sees Settings; only owners can open it (StudioHub design §3.5).
-            <span key={item.href} class="app-bar__link app-bar__link--disabled" aria-disabled="true" tabIndex={0}
-                  title={SETTINGS_REASON} aria-label={`Settings: ${SETTINGS_REASON}`}>
-              {item.label}
-            </span>
-          ) : (
-            <Link
-              key={item.href}
-              href={item.href}
-              class={`app-bar__link${isCurrent(item) ? ' is-active' : ''}`}
-              aria-current={isCurrent(item) ? 'page' : undefined}
-            >
-              {item.label}
-              {item.count ? <span class="app-bar__count" aria-label={`${item.count} waiting`}>{item.count}</span> : null}
-            </Link>
-          ),
-        )}
+        {nav.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            class={`app-bar__link${isCurrent(item) ? ' is-active' : ''}`}
+            aria-current={isCurrent(item) ? 'page' : undefined}
+          >
+            {item.label}
+            {item.count ? <span class="app-bar__count" aria-label={`${item.count} waiting`}>{item.count}</span> : null}
+          </Link>
+        ))}
       </nav>
       <div class="app-bar__user">
         <PanelButtons />

@@ -963,3 +963,7 @@ a.btn--primary { color: #fff; }
 .ui-tabpage__page > .segmented, .opening .segmented { margin-bottom: 12px; }
 .opening .ui-steps, .ui-tabpage__page > .ui-steps { padding: 0 0 8px; margin-bottom: 4px; }
 .ui-tabpage__page > .ui-steps { margin-bottom: 12px; }
+
+/* A box with a table of lines in it. */
+.ui-modal:has(> .box--wide) { width: min(1080px, 96vw); }
+@media (max-width: 760px) { .box--wide .lines { display: block; overflow-x: auto; } .box--wide .lines td { min-width: 120px; } }

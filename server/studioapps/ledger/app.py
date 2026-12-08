@@ -213,14 +213,15 @@ def _app(settings: Settings, lifespan: Any = None) -> FastAPI:
 def _behind_hub(settings: Settings, lifespan: Any) -> FastAPI:
     """Behind StudioHub: the hub's calls at /_studio/, and everything else at the base path,
     each request for the account and person the gateway names (see hub.py)."""
+    from studioapps.hub import GatewayOnly
     from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-    from .hub import GatewayOnly, HubKeys, HubScope, studio_router
+    from .hub import HubScope, hub_keys, studio_router
 
     outer = FastAPI(title="Ledger", version=__version__, lifespan=lifespan, openapi_url=None, docs_url=None)
     outer.state.settings = settings
     errors.install(outer)
-    outer.include_router(studio_router(settings, HubKeys(settings.hub_url)))
+    outer.include_router(studio_router(settings, hub_keys(settings)))
     inner = _app(settings)
     # The sample company is built through the API, signed in as its owner, from inside the
     # server: that goes to a copy of the app without the gateway's checks.
@@ -229,5 +230,7 @@ def _behind_hub(settings: Settings, lifespan: Any) -> FastAPI:
     outer.mount(settings.base_path or "/", inner)
     # Added last, run first: only the gateway gets past, and only its X-Forwarded-For counts.
     outer.add_middleware(ProxyHeadersMiddleware, trusted_hosts=list(settings.gateway_ips))
-    outer.add_middleware(GatewayOnly, gateway_ips=settings.gateway_ips)
+    outer.add_middleware(
+        GatewayOnly, name="Ledger", gateway_ips=settings.gateway_ips, problems=errors.problems
+    )
     return outer

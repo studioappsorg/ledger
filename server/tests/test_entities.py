@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from studioapps.ledger import backup
 from studioapps.ledger.app import create_app
 from studioapps.ledger.config import Settings
-from studioapps.ledger.db import _migrations, _statements, connect
+from studioapps.ledger.db import BOOK_MIGRATIONS, connect, migrations, statements
 from studioapps.ledger.entities import entity_ids
 
 from .conftest import OWNER, Headers
@@ -243,10 +243,10 @@ def _make_07_install(settings: Settings) -> None:
     conn.execute(
         "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)"
     )
-    for version, name, script in _migrations():
+    for version, name, script in migrations(BOOK_MIGRATIONS):
         if version > 5:
             break
-        for statement in _statements(script):
+        for statement in statements(script):
             conn.execute(statement)
         conn.execute("INSERT INTO schema_migrations VALUES (?, ?, '2026-11-01')", (version, name))
     from studioapps.ledger.accounts import hash_password

@@ -1,12 +1,14 @@
-/** Record money in or money out: which bank account, what it was for, and how much. */
+/** A box to record money in or money out: which bank account, what it was for, and how much. */
 
 import { fileInboxItem, FromInbox, inboxParam } from '../inbox';
 import { useEffect, useState } from 'preact/hooks';
 import { api, type Account, type Transaction } from '../api';
 import { accountLabel, TYPE_WORDS, useLookups, type Lookups } from '../data';
 import { sum, today, useLabels, useMoney, useOrg } from '../org';
+import { Modal } from '@studioapps/ui';
+import { FormBox } from '../box';
 import { navigate } from '../router';
-import { Button, Field, Loading, Notice, PageHeader, Select, TextArea, useSubmit } from '../ui';
+import { Field, Loading, Notice, Select, TextArea, useSubmit, type Loaded } from '../ui';
 
 interface LineDraft {
   key: number;
@@ -20,19 +22,19 @@ interface LineDraft {
 let nextKey = 1;
 const blank = (): LineDraft => ({ key: nextKey++, item: '', account: '', description: '', amount: '', tax_code: '' });
 
-export function TransactionForm({ direction }: { direction: 'in' | 'out' }) {
+export function TransactionForm({ direction, onClose }: { direction: 'in' | 'out'; onClose: () => void }) {
   const lookups = useLookups();
-  if (lookups.state !== 'ready') return <Loading result={lookups}>{() => null}</Loading>;
-  return <Form direction={direction} data={lookups.data} />;
+  if (lookups.state !== 'ready') return <WhileLoading result={lookups} onClose={onClose} />;
+  return <Form direction={direction} data={lookups.data} onClose={onClose} />;
 }
 
-function Form({
-  direction,
-  data,
-}: {
-  direction: 'in' | 'out';
-  data: Lookups;
-}) {
+/** Nothing until there's something to show; a box if it can't be shown. */
+export function WhileLoading({ result, onClose }: { result: Loaded<unknown>; onClose: () => void }) {
+  if (result.state !== 'error') return null;
+  return <Modal title="Couldn't open that" onClose={onClose}><div class="ui-modal__body"><Loading result={result}>{() => null}</Loading></div></Modal>;
+}
+
+function Form({ direction, data, onClose }: { direction: 'in' | 'out'; data: Lookups; onClose: () => void }) {
   const { org } = useOrg();
   const words = useLabels();
   const money = useMoney();
@@ -92,7 +94,7 @@ function Form({
       })),
     });
     if (fromInbox) await fileInboxItem(fromInbox, 'transaction', created.id);
-    navigate(`/transactions/${created.id}`);
+    navigate(`/transactions/${created.id}`, { replace: true });
   });
 
   const title = direction === 'in' ? words.receive : words.spend;
@@ -100,19 +102,15 @@ function Form({
 
   if (banks.length === 0) {
     return (
-      <>
-        <PageHeader title={title} />
-        <Notice tone="error">Add a bank account first, in Settings → Accounts.</Notice>
-      </>
+      <Modal title={title} onClose={onClose}>
+        <div class="ui-modal__body"><Notice tone="error">Add a bank account first, in Settings → Accounts.</Notice></div>
+      </Modal>
     );
   }
 
   return (
-    <>
-      <PageHeader title={title} />
-      {fromInbox && <FromInbox id={fromInbox} />}
-      <form class="card form-card wide" onSubmit={onSubmit}>
-        {error && <Notice tone="error">{error}</Notice>}
+    <FormBox wide title={title} action="Save" busy={busy} error={error} onSubmit={onSubmit} onClose={onClose}>
+        {fromInbox && <FromInbox id={fromInbox} />}
         <div class="form-grid form-grid--3">
           <Field label="Date" type={'date' as 'text'} value={date} onValue={setDate} required />
           <Select
@@ -225,11 +223,6 @@ function Form({
           <TextArea label="Description" rows={2} value={description} onValue={setDescription} />
           <Field label="Reference" value={reference} onValue={setReference} hint="A receipt or bank reference, if there is one." />
         </div>
-        <div class="actions">
-          <Button type="submit" variant="primary" busy={busy}>Save</Button>
-          <Button onClick={() => history.back()}>Cancel</Button>
-        </div>
-      </form>
-    </>
+    </FormBox>
   );
 }
