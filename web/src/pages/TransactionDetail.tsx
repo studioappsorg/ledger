@@ -5,7 +5,9 @@ import { api, type JournalEntry, type Transaction } from '../api';
 import { Attachments } from './Attachments';
 import { History } from '../audit';
 import { formatDay, useLabels, useMoney } from '../org';
-import { Link } from '../router';
+import { Link, usePath } from '../router';
+import { Tabs } from '@studioapps/ui';
+import { BoxPages } from '../fit';
 import { ask } from '../box';
 import { Button, describe, Loading, Notice, PageHeader, useLoad } from '../ui';
 
@@ -17,6 +19,7 @@ interface Detail {
 export function TransactionDetail({ id }: { id: string }) {
   const words = useLabels();
   const money = useMoney();
+  const path = usePath();
   const [result, reload] = useLoad<Detail>(async () => {
     const transaction = await api<Transaction>(`/transactions/${id}`);
     const entry = await api<JournalEntry>(`/journal/${transaction.entry_id}`);
@@ -65,52 +68,57 @@ export function TransactionDetail({ id }: { id: string }) {
             {error && <Notice tone="error">{error}</Notice>}
             {t.voided && <Notice>This was voided. A reversing entry cancels it out; both stay in the journal.</Notice>}
 
-            <div class="columns">
-              <section class="card">
-                <h2 class="card__title">What it was for</h2>
-                {t.description && <p>{t.description}</p>}
-                <table class="table table--plain">
-                  <tbody>
-                    {t.lines.map((line) => (
-                      <tr key={line.line_no}>
-                        <td>{line.description || line.account.name}</td>
-                        <td class="muted">{line.account.code} {line.account.name}</td>
-                        <td class="muted">{line.tax_code ?? ''}</td>
-                        <td class="num">{money(line.amount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {t.reference && <p class="muted small">Reference: {t.reference}</p>}
-              </section>
-
-              <Attachments objectType="transaction" objectId={id} />
-            </div>
-            <History type="transaction" id={id} />
-
-            <details class="card journal">
-              <summary>How it was recorded (journal entry {entry.number})</summary>
-              <table class="table table--plain table--compact">
-                <thead>
-                  <tr>
-                    <th>Account</th>
-                    <th>Description</th>
-                    <th class="num">Debit</th>
-                    <th class="num">Credit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entry.lines.map((line) => (
-                    <tr key={line.line_no}>
-                      <td>{line.account.code} {line.account.name}</td>
-                      <td class="muted">{line.description}</td>
-                      <td class="num">{line.debit ? money(line.debit) : ''}</td>
-                      <td class="num">{line.credit ? money(line.credit) : ''}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </details>
+            <Tabs label="This money" address={path} tabs={[
+              [`/transactions/${id}`, 'What it was for', () => (
+                <section class="card">
+                  {t.description && <p>{t.description}</p>}
+                  <BoxPages items={t.lines} row={41}>{(shown) => (
+                    <table class="table table--plain">
+                      <tbody>
+                        {shown.map((line) => (
+                          <tr key={line.line_no}>
+                            <td>{line.description || line.account.name}</td>
+                            <td class="muted">{line.account.code} {line.account.name}</td>
+                            <td class="muted">{line.tax_code ?? ''}</td>
+                            <td class="num">{money(line.amount)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}</BoxPages>
+                  {t.reference && <p class="muted small">Reference: {t.reference}</p>}
+                </section>
+              )],
+              [`/transactions/${id}/receipts`, 'Receipts', () => <Attachments objectType="transaction" objectId={id} />],
+              [`/transactions/${id}/journal`, `How it was recorded`, () => (
+                <section class="card">
+                  <p class="muted small">Journal entry {entry.number}</p>
+                  <BoxPages items={entry.lines} row={37}>{(shown) => (
+                    <table class="table table--plain table--compact">
+                      <thead>
+                        <tr>
+                          <th>Account</th>
+                          <th>Description</th>
+                          <th class="num">Debit</th>
+                          <th class="num">Credit</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {shown.map((line) => (
+                          <tr key={line.line_no}>
+                            <td>{line.account.code} {line.account.name}</td>
+                            <td class="muted">{line.description}</td>
+                            <td class="num">{line.debit ? money(line.debit) : ''}</td>
+                            <td class="num">{line.credit ? money(line.credit) : ''}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}</BoxPages>
+                </section>
+              )],
+              [`/transactions/${id}/history`, 'History', () => <History type="transaction" id={id} shown />],
+            ]} />
           </>
         );
       }}

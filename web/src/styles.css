@@ -975,3 +975,15 @@ a.btn--primary { color: #fff; }
 .box-record .crumbs { display: none; }
 .box-record__actions { justify-content: flex-start; margin-bottom: 14px; }
 .box-record .card { box-shadow: none; }
+
+/* In a popup, words the size of a list's (14px), not the page's. */
+.ui-modal { font-size: 14px; }
+.ui-modal :is(td, input, select, textarea, label, p, .field, .notice, .muted, dd, dt) { font-size: 14px; }
+.ui-modal :is(.small, .hint, .field__hint, .ui-modal__intro) { font-size: 13px; }
+.box-record .ui-tabpage__page > .card:last-child { margin-bottom: 0; }
+/* Tighter inside a record's popup, so a short screen still has room for the lines. */
+.box-record .ui-modal__body { padding-bottom: 14px; }
+.box-record .card { padding: 16px 18px; }
+.box-record__actions { margin-bottom: 10px; }
+.box-record .ui-tabs { margin-bottom: 10px; }
+.box-record .totals { margin-top: 8px; }

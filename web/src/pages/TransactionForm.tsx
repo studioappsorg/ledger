@@ -7,8 +7,9 @@ import { accountLabel, TYPE_WORDS, useLookups, type Lookups } from '../data';
 import { sum, today, useLabels, useMoney, useOrg } from '../org';
 import { Modal } from '@studioapps/ui';
 import { FormBox } from '../box';
+import { BoxPages } from '../fit';
 import { navigate } from '../router';
-import { Field, Loading, Notice, Select, TextArea, useSubmit, type Loaded } from '../ui';
+import { Field, Loading, Notice, Select, useSubmit, type Loaded } from '../ui';
 
 interface LineDraft {
   key: number;
@@ -127,80 +128,83 @@ function Form({ direction, data, onClose }: { direction: 'in' | 'out'; data: Loo
           />
         </div>
 
-        <table class="lines">
-          <thead>
-            <tr>
-              {data.items.length > 0 && <th>Item</th>}
-              <th>Account</th>
-              <th>Description</th>
-              {org.tax.registered && <th>{words.tax}</th>}
-              <th class="num">Amount</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((line) => (
-              <tr key={line.key}>
-                {data.items.length > 0 && (
-                  <td>
-                    <select aria-label="Item" value={line.item} onChange={(e) => pickItem(line.key, e.currentTarget.value)}>
-                      <option value="">—</option>
-                      {data.items.map((item) => (
-                        <option key={item.id} value={item.id}>{item.name}</option>
-                      ))}
-                    </select>
-                  </td>
-                )}
-                <td>
-                  <select aria-label="Account" required value={line.account} onChange={(e) => pickAccount(line.key, e.currentTarget.value)}>
-                    <option value="">Choose…</option>
-                    {preferred.map((type) => {
-                      const group = accountOptions.filter((a) => a.type === type);
-                      return group.length ? (
-                        <optgroup key={type} label={TYPE_WORDS[type]}>
-                          {group.map((a) => (
-                            <option key={a.id} value={a.id}>{accountLabel(a)}</option>
-                          ))}
-                        </optgroup>
-                      ) : null;
-                    })}
-                  </select>
-                </td>
-                <td>
-                  <input aria-label="Description" value={line.description} onInput={(e) => update(line.key, { description: e.currentTarget.value })} />
-                </td>
-                {org.tax.registered && (
-                  <td>
-                    <select aria-label={words.tax} value={line.tax_code} onChange={(e) => update(line.key, { tax_code: e.currentTarget.value })}>
-                      <option value="">None</option>
-                      {data.taxCodes.map((c) => (
-                        <option key={c.code} value={c.code} title={c.description}>{c.name}</option>
-                      ))}
-                    </select>
-                  </td>
-                )}
-                <td class="num">
-                  <input
-                    aria-label="Amount"
-                    inputMode="decimal"
-                    required
-                    pattern="\d+(\.\d{1,2})?"
-                    title="An amount such as 12.50"
-                    value={line.amount}
-                    onInput={(e) => update(line.key, { amount: e.currentTarget.value.trim() })}
-                  />
-                </td>
-                <td>
-                  {lines.length > 1 && (
-                    <button type="button" class="link-button" aria-label="Remove line" onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}>
-                      ✕
-                    </button>
-                  )}
-                </td>
+        {/* A page of lines at a time, so the box never scrolls. */}
+        <BoxPages items={lines} row={46} followNew>{(shown) => (
+          <table class="lines">
+            <thead>
+              <tr>
+                {data.items.length > 0 && <th>Item</th>}
+                <th>Account</th>
+                <th>Description</th>
+                {org.tax.registered && <th>{words.tax}</th>}
+                <th class="num">Amount</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {shown.map((line) => (
+                <tr key={line.key}>
+                  {data.items.length > 0 && (
+                    <td>
+                      <select aria-label="Item" value={line.item} onChange={(e) => pickItem(line.key, e.currentTarget.value)}>
+                        <option value="">—</option>
+                        {data.items.map((item) => (
+                          <option key={item.id} value={item.id}>{item.name}</option>
+                        ))}
+                      </select>
+                    </td>
+                  )}
+                  <td>
+                    <select aria-label="Account" required value={line.account} onChange={(e) => pickAccount(line.key, e.currentTarget.value)}>
+                      <option value="">Choose…</option>
+                      {preferred.map((type) => {
+                        const group = accountOptions.filter((a) => a.type === type);
+                        return group.length ? (
+                          <optgroup key={type} label={TYPE_WORDS[type]}>
+                            {group.map((a) => (
+                              <option key={a.id} value={a.id}>{accountLabel(a)}</option>
+                            ))}
+                          </optgroup>
+                        ) : null;
+                      })}
+                    </select>
+                  </td>
+                  <td>
+                    <input aria-label="Description" value={line.description} onInput={(e) => update(line.key, { description: e.currentTarget.value })} />
+                  </td>
+                  {org.tax.registered && (
+                    <td>
+                      <select aria-label={words.tax} value={line.tax_code} onChange={(e) => update(line.key, { tax_code: e.currentTarget.value })}>
+                        <option value="">None</option>
+                        {data.taxCodes.map((c) => (
+                          <option key={c.code} value={c.code} title={c.description}>{c.name}</option>
+                        ))}
+                      </select>
+                    </td>
+                  )}
+                  <td class="num">
+                    <input
+                      aria-label="Amount"
+                      inputMode="decimal"
+                      required
+                      pattern="\d+(\.\d{1,2})?"
+                      title="An amount such as 12.50"
+                      value={line.amount}
+                      onInput={(e) => update(line.key, { amount: e.currentTarget.value.trim() })}
+                    />
+                  </td>
+                  <td>
+                    {lines.length > 1 && (
+                      <button type="button" class="link-button" aria-label="Remove line" onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}>
+                        ✕
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}</BoxPages>
         <div class="lines__foot">
           <button type="button" class="link-button" onClick={() => setLines((all) => [...all, blank()])}>
             + Add a line
@@ -220,7 +224,7 @@ function Form({ direction, data, onClose }: { direction: 'in' | 'out'; data: Loo
         </div>
 
         <div class="form-grid">
-          <TextArea label="Description" rows={2} value={description} onValue={setDescription} />
+          <Field label="Description" value={description} onValue={setDescription} />
           <Field label="Reference" value={reference} onValue={setReference} hint="A receipt or bank reference, if there is one." />
         </div>
     </FormBox>
