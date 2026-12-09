@@ -171,6 +171,16 @@ def test_a_hub_that_cant_be_reached_means_later_not_another_way(
     assert len(hub_mail.sent) == 1  # sent on the retry
 
 
+def test_overdue_reminders_need_no_email_settings_behind_the_hub(
+    client: TestClient, hub_mail: type[Captured]
+) -> None:
+    _hub(client)
+    new_books(client, "Acme Bakery")
+    client.post(f"{BASE}/setup", json={"name": "Acme Bakery", "country": "AU"}, headers=person())
+    assert client.get(f"{BASE}/overdue", headers=person(write=False)).json()["email_ready"] is True
+    assert client.post(f"{BASE}/overdue/remind", json={}, headers=person()).status_code == 200
+
+
 def test_the_owner_can_keep_ledgers_own_email(client: TestClient, hub_mail: type[Captured]) -> None:
     _hub(client, {**DOC, "mail_through_hub": False})
     invoice = _approved_invoice(client)

@@ -32,7 +32,7 @@ from typing import Any
 
 from . import __version__
 from .config import Settings
-from .db import BOOK_MIGRATIONS, MAIN_MIGRATIONS, _migrations, connect, migrate, now
+from .db import BOOK_MIGRATIONS, MAIN_MIGRATIONS, connect, migrate, migrations, now
 
 MANIFEST = "manifest.json"
 DATABASE = "ledgerstudio.db"
@@ -307,8 +307,8 @@ def inspect(path: Path) -> dict[str, Any]:
             raise BackupError(f"{path} isn't a Ledger backup.")
         kind = manifest.setdefault("kind", "entity")  # 0.7 backups held one set of books
         _check_names(names, kind)
-        newer = set(manifest.get("migrations", [])) - {v for v, _, _ in _migrations(BOOK_MIGRATIONS)}
-        newer |= set(manifest.get("main_migrations", [])) - {v for v, _, _ in _migrations(MAIN_MIGRATIONS)}
+        newer = set(manifest.get("migrations", [])) - {v for v, _, _ in migrations(BOOK_MIGRATIONS)}
+        newer |= set(manifest.get("main_migrations", [])) - {v for v, _, _ in migrations(MAIN_MIGRATIONS)}
         if newer:
             raise BackupError(
                 f"The backup was made by a newer Ledger ({manifest.get('app_version')}). "

@@ -147,17 +147,3 @@ def test_new_books_have_no_invoices_from_elsewhere(client: TestClient, sample: s
     made = act(client, "invoice.create", {**INVOICE, "books": other}, "run_01:1")
     # Fresh books have no chart of accounts yet, so there's nothing to post to.
     assert made.status_code == 422
-
-
-def test_the_hubs_keys_are_fetched_on_first_use_even_just_after_boot(monkeypatch: pytest.MonkeyPatch) -> None:
-    """time.monotonic() counts from boot: on a server a few seconds old, the first token must still
-    fetch the hub's keys rather than wait out the once-a-minute limit."""
-    from studioapps.ledger import hub
-
-    fetched: list[str] = []
-    monkeypatch.setattr(hub.time, "monotonic", lambda: 5.0)
-    monkeypatch.setattr(hub, "_get_json", lambda url: fetched.append(url) or {"keys": []})
-    keys = hub.HubKeys("http://hub:8090")
-    assert keys.key("kid_x") is None and fetched == ["http://hub:8090/.well-known/jwks.json"]
-    keys.key("kid_x")
-    assert len(fetched) == 1

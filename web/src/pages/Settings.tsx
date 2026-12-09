@@ -15,7 +15,6 @@ import { Accounts } from './Accounts';
 import { Designs } from './Designs';
 import { Opening } from './Opening';
 import { Users } from './Users';
-import { SETTINGS_REASON } from '../nav';
 
 const PERIOD_WORDS: Record<string, string> = {
   monthly: 'Monthly',
@@ -50,7 +49,7 @@ export function SettingsPage() {
     return (
       <>
         <PageHeader title="Settings" />
-        <div class="gate" role="status"><span aria-hidden="true">🔒</span> {SETTINGS_REASON}</div>
+        <div class="gate" role="status"><span aria-hidden="true">🔒</span> Only owners can change settings. Ask your account owner.</div>
       </>
     );
   }
@@ -78,14 +77,8 @@ function OwnerSettings({ path }: { path: string }) {
     ['/settings/tax', words.tax, () => <><TaxCard />{org.features.tax_rates && org.tax.registered && <SalesTaxRates />}</>],
     ['/settings/invoices', 'Invoices', () => <DocumentsCard />],
     ['/settings/designs', 'Designs', () => <Designs />],
-    ['/settings/email', 'Email', () => (hub.state === 'loading' ? null : shared?.mail_through_hub ? (
-      <section class="card">
-        <h2 class="card__title">Email</h2>
-        <p>Quotes, invoices, statements and reminders are emailed through StudioHub, with your business's sending settings.</p>
-        <p class="locked__why"><span class="locked__hub" aria-hidden="true">◆</span> Set in StudioHub.{' '}
-          <a href={`${shared.change_url}/sending`} target="_top">Change in StudioHub</a></p>
-      </section>
-    ) : <EmailCard />)],
+    // Behind StudioHub email is set up there, once for every app (unless it was told Ledger has its own).
+    ...(HUB && (hub.state !== 'ready' || shared?.mail_through_hub) ? [] : [['/settings/email', 'Email', () => <EmailCard />] as Tab]),
     ['/settings/accounts', 'Accounts', () => <Accounts />],
     // Behind StudioHub, people are looked after in the hub.
     ...(HUB ? [] : [['/settings/users', 'Logins', () => <Users />] as Tab]),

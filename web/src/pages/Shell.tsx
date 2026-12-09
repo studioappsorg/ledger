@@ -16,7 +16,7 @@ import { AppBar } from '../nav';
 import { SidePanels } from '../panels';
 import { useSession } from '../session';
 import { OrgContext } from '../org';
-import { match, usePath } from '../router';
+import { match, navigate, usePath } from '../router';
 import { describe, Notice } from '../ui';
 import { Account } from './Account';
 import { Help } from './Help';
@@ -44,9 +44,7 @@ type Params = Record<string, string>;
 const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/', () => <Home />],
   ['/money-in', () => <Transactions direction="in" />],
-  ['/money-in/new', () => <TransactionForm direction="in" />],
   ['/money-out', () => <Transactions direction="out" />],
-  ['/money-out/new', () => <TransactionForm direction="out" />],
   ['/transactions/:id', (p) => <TransactionDetail key={p.id} id={p.id!} />],
   ['/contacts', () => <Contacts />],
   ['/contacts/:id', (p) => <ContactDetail key={p.id} id={p.id!} />],
@@ -67,16 +65,40 @@ const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/help', () => <Help />],
 ];
 
-/** /invoices, /invoices/new, /invoices/:id, /invoices/:id/edit, and the same for every kind. */
+/** /invoices, /invoices/:id, and the same for every kind. */
 function documentPage(path: string): JSX.Element | null {
   const parts = path.split('/').filter(Boolean);
   const kind: KindInfo | null = parts[0] ? kindByPath(parts[0]) : null;
   if (!kind) return null;
-  const related = new URLSearchParams(location.search).get('for') ?? undefined;
   if (parts.length === 1) return <Documents key={kind.kind} kind={kind} />;
-  if (parts.length === 2 && parts[1] === 'new') return <DocumentEditor key={`${kind.kind}-new`} kind={kind} relatedTo={related} />;
   if (parts.length === 2) return <DocumentDetail key={parts[1]} kind={kind} id={parts[1]!} />;
-  if (parts.length === 3 && parts[2] === 'edit') return <DocumentEditor key={`${parts[1]}-edit`} kind={kind} id={parts[1]!} />;
+  return null;
+}
+
+interface Box {
+  /** The screen behind it when there wasn't one: a bookmark, or a reload. */
+  behind: string;
+  show: (done: { onSaved: () => void; onClose: () => void }) => JSX.Element;
+}
+
+/** Addresses that open a box over the screen: /money-in/new, /money-out/new, and /invoices/new,
+ * /invoices/:id/edit and the same for every kind of document. */
+function boxAt(path: string): Box | null {
+  const [first, second, third, more] = path.split('/').filter(Boolean);
+  if (!first || more) return null;
+  if ((first === 'money-in' || first === 'money-out') && second === 'new' && !third) {
+    const direction = first === 'money-in' ? 'in' : 'out';
+    return { behind: `/${first}`, show: ({ onClose }) => <TransactionForm key={path} direction={direction} onClose={onClose} /> };
+  }
+  const kind = kindByPath(first);
+  if (!kind) return null;
+  if (second === 'new' && !third) {
+    const related = new URLSearchParams(location.search).get('for') ?? undefined;
+    return { behind: `/${first}`, show: (done) => <DocumentEditor key={path} kind={kind} relatedTo={related} {...done} /> };
+  }
+  if (second && third === 'edit') {
+    return { behind: `/${first}/${second}`, show: (done) => <DocumentEditor key={path} kind={kind} id={second} {...done} /> };
+  }
   return null;
 }
 
@@ -87,7 +109,17 @@ export function Shell() {
 }
 
 function Books() {
-  const path = usePath();
+  const address = usePath();
+  // A box opens over the screen it was opened from, which stays as it is behind it.
+  const box = boxAt(address);
+  const screen = useRef<string | null>(null);
+  if (!box) screen.current = address;
+  const path = screen.current ?? box!.behind;
+  const [saves, setSaves] = useState(0);
+  const closeBox = () => {
+    if (screen.current !== null) history.back();
+    else navigate(box!.behind, { replace: true });
+  };
   const main = useRef<HTMLElement>(null);
   const [org, setOrg] = useState<Organisation | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -138,8 +170,9 @@ function Books() {
         <AppBar />
         <SampleBanner />
         <SidePanels path={path}>
-          <main class="content" ref={main}><div class="content__page">{page ?? <NotFound />}</div></main>
+          <main class="content" ref={main}><div class="content__page" key={saves}>{page ?? <NotFound />}</div></main>
         </SidePanels>
+        {box?.show({ onSaved: () => setSaves((n) => n + 1), onClose: closeBox })}
       </div>
     </OrgContext.Provider>
   );

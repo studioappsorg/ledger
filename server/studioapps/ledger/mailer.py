@@ -70,6 +70,18 @@ HUB_ROUTE: Any = None
 """Behind StudioHub: shared.HubMail, which sends for accounts whose email goes through the hub."""
 
 
+def through_hub() -> bool:
+    """Is this account's email sent by StudioHub?"""
+    from .config import HUB_ACCOUNT
+
+    return HUB_ROUTE is not None and bool(HUB_ROUTE.applies(HUB_ACCOUNT.get()))
+
+
+def ready(conn: sqlite3.Connection) -> bool:
+    """Can email be sent? Behind StudioHub it's set up there."""
+    return through_hub() or get(conn).configured
+
+
 @dataclass(frozen=True, slots=True)
 class Attachment:
     filename: str

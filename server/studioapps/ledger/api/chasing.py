@@ -33,7 +33,7 @@ def _org(conn: Any) -> Any:
 @router.get("/overdue", summary="Customers with overdue invoices")
 def overdue(conn: Db, _: ReadKey) -> dict[str, Any]:
     """Most owing first, with each invoice, how late it is and when it was last chased."""
-    return {"data": chasing.overdue(conn, _today()), "email_ready": mailer.get(conn).configured}
+    return {"data": chasing.overdue(conn, _today()), "email_ready": mailer.ready(conn)}
 
 
 class RemindAll(Strict):
@@ -47,7 +47,7 @@ def remind_all(body: RemindAll, conn: Db, key: WriteKey) -> dict[str, Any]:
     Customers with no email address are skipped (and listed)."""
     today = _today()
     settings = mailer.get(conn)
-    if not settings.configured:
+    if not mailer.ready(conn):
         raise ProblemError(
             409, "email-not-set-up", "Email isn't set up", "Set up email in Settings → Email first."
         )

@@ -5,7 +5,7 @@ import { render, type ComponentChildren } from 'preact';
 import { Button, Notice } from './ui';
 
 /** A form in a box. `extra` goes beside Cancel, away from the main button. */
-export function FormBox({ title, intro, action, busy, disabled, error, extra, onSubmit, onClose, children }: {
+export function FormBox({ title, intro, action, busy, disabled, error, extra, wide, onSubmit, onClose, children }: {
   title: string;
   intro?: ComponentChildren;
   /** The main button's words. */
@@ -14,13 +14,15 @@ export function FormBox({ title, intro, action, busy, disabled, error, extra, on
   disabled?: boolean;
   error?: string | null;
   extra?: ComponentChildren;
+  /** Room for a table of lines. */
+  wide?: boolean;
   onSubmit: (event: Event) => void;
   onClose: () => void;
   children: ComponentChildren;
 }) {
   return (
     <Modal title={title} intro={intro} onClose={onClose}>
-      <form class="ui-modal__form" onSubmit={onSubmit}>
+      <form class={`ui-modal__form${wide ? ' box--wide' : ''}`} onSubmit={onSubmit}>
         <div class="ui-modal__body">
           <div class="form">
             {error && <Notice tone="error">{error}</Notice>}

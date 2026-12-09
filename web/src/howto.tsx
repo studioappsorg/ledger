@@ -7,16 +7,6 @@ interface HowTo { steps?: string[]; good?: string[] }
 
 /** Most specific first: the first that matches is used. */
 const HOW_TO: Array<[screen: RegExp, help: HowTo]> = [
-  [/^\/(invoices|quotes|credit-notes)\/new/, {
-    steps: ['Choose the customer.', 'Add a line for each thing: what it is, how many and the price.', 'Press Save draft. You can check it before it goes.'],
-    good: ['Sell the same things often? Add them under Items, and they fill themselves in.'],
-  }],
-  [/^\/(bills|supplier-credits)\/new/, {
-    steps: ['Choose the supplier.', 'Copy the lines and the date from their bill.', 'Press Save draft, then attach their PDF.'],
-  }],
-  [/^\/[a-z-]+\/[^\/]+\/edit/, {
-    steps: ['Change what you need to.', 'Press Save draft.'],
-  }],
   [/^\/invoices\/.+/, {
     steps: ['Check it, then press Approve. That gives it a number.', 'Press Email to send it.', 'When the money arrives, press Record a payment.'],
     good: ['Made a mistake after approving? Void it or credit it, then enter it again.'],
@@ -59,12 +49,6 @@ const HOW_TO: Array<[screen: RegExp, help: HowTo]> = [
   }],
   [/^\/repeating/, {
     steps: ['Open an invoice or bill that is the same each time.', 'Press Repeat and choose how often.', 'Choose whether each one waits for you to check it.'],
-  }],
-  [/^\/money-in\/new/, {
-    steps: ['Put in the date and which bank account it went into.', 'Say what it was for, and how much.', 'Press Save.'],
-  }],
-  [/^\/money-out\/new/, {
-    steps: ['Put in the date and which bank account it came from.', 'Say what it was for, and how much.', 'Press Save, then add a photo of the receipt.'],
   }],
   [/^\/money-in/, {
     steps: ['Press Receive money.', 'Say who from, what for and how much.'],
