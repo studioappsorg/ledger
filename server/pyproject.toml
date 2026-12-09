@@ -1,6 +1,6 @@
 [project]
 name = "studioapps-ledger"
-version = "0.18.0"
+version = "0.19.0"
 description = "Free, self-hosted bookkeeping for people starting out"
 readme = "README.md"
 license = "MIT"

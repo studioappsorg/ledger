@@ -17,6 +17,7 @@ import { SidePanels } from '../panels';
 import { useSession } from '../session';
 import { OrgContext } from '../org';
 import { match, navigate, usePath } from '../router';
+import { RecordBox } from '../recordbox';
 import { describe, Notice } from '../ui';
 import { Account } from './Account';
 import { Help } from './Help';
@@ -45,10 +46,7 @@ const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/', () => <Home />],
   ['/money-in', () => <Transactions direction="in" />],
   ['/money-out', () => <Transactions direction="out" />],
-  ['/transactions/:id', (p) => <TransactionDetail key={p.id} id={p.id!} />],
   ['/contacts', () => <Contacts />],
-  ['/contacts/:id', (p) => <ContactDetail key={p.id} id={p.id!} />],
-  ['/contacts/:id/:tab', (p) => <ContactDetail key={p.id} id={p.id!} />],
   ['/items', () => <Items />],
   ['/reports', () => <Reports />],
   ['/reports/:tab', () => <Reports />],
@@ -60,7 +58,6 @@ const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/overdue', () => <Overdue />],
   ['/repeating-invoices', () => <RepeatingList key="invoice" kind="invoice" />],
   ['/repeating-bills', () => <RepeatingList key="bill" kind="bill" />],
-  ['/repeating/:id', (p) => <RepeatDetail key={p.id} id={p.id!} />],
   ['/account', () => <Account />],
   ['/help', () => <Help />],
 ];
@@ -71,14 +68,34 @@ function documentPage(path: string): JSX.Element | null {
   const kind: KindInfo | null = parts[0] ? kindByPath(parts[0]) : null;
   if (!kind) return null;
   if (parts.length === 1) return <Documents key={kind.kind} kind={kind} />;
-  if (parts.length === 2) return <DocumentDetail key={parts[1]} kind={kind} id={parts[1]!} />;
   return null;
 }
 
 interface Box {
   /** The screen behind it when there wasn't one: a bookmark, or a reload. */
   behind: string;
-  show: (done: { onSaved: () => void; onClose: () => void }) => JSX.Element;
+  show: (done: { onSaved: () => void; onClose: () => void; saves: number }) => JSX.Element;
+  /** A record, rather than a form: closing it goes back to the screen behind, even after
+   * moving between its tabs. */
+  record?: boolean;
+}
+
+/** A record opened from a list, in a box over it: /transactions/:id, /contacts/:id (and its
+ * tabs), /repeating/:id, and /invoices/:id and the same for every kind of document. */
+function recordAt(path: string): Box | null {
+  const [first, second, third, more] = path.split('/').filter(Boolean);
+  if (!first || !second || second === 'new' || more) return null;
+  const record = (behind: string, show: () => JSX.Element): Box => ({
+    behind, record: true, show: ({ onClose, saves }) => (
+      <RecordBox key={`${first}/${second}`} onClose={onClose}><div key={saves}>{show()}</div></RecordBox>
+    ),
+  });
+  if (first === 'transactions' && !third) return record('/money-in', () => <TransactionDetail id={second} />);
+  if (first === 'contacts') return record('/contacts', () => <ContactDetail id={second} />);
+  if (first === 'repeating' && !third) return record('/repeating-invoices', () => <RepeatDetail id={second} />);
+  const kind = kindByPath(first);
+  if (kind && (!third || third === 'edit')) return record(`/${first}`, () => <DocumentDetail kind={kind} id={second} />);
+  return null;
 }
 
 /** Addresses that open a box over the screen: /money-in/new, /money-out/new, and /invoices/new,
@@ -110,16 +127,20 @@ export function Shell() {
 
 function Books() {
   const address = usePath();
-  // A box opens over the screen it was opened from, which stays as it is behind it.
+  // A box opens over the screen it was opened from, which stays as it is behind it. A form can
+  // open over a record (editing an invoice), so there may be two.
   const box = boxAt(address);
+  const record = recordAt(address);
   const screen = useRef<string | null>(null);
-  if (!box) screen.current = address;
-  const path = screen.current ?? box!.behind;
+  if (!box && !record) screen.current = address;
+  const path = screen.current ?? (record ?? box)!.behind;
   const [saves, setSaves] = useState(0);
   const closeBox = () => {
-    if (screen.current !== null) history.back();
+    if (record) navigate(address.replace(/\/edit$/, ''), { replace: true });  // back to the record
+    else if (screen.current !== null) history.back();
     else navigate(box!.behind, { replace: true });
   };
+  const closeRecord = () => navigate(path);
   const main = useRef<HTMLElement>(null);
   const [org, setOrg] = useState<Organisation | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -172,7 +193,8 @@ function Books() {
         <SidePanels path={path}>
           <main class="content" ref={main}><div class="content__page" key={saves}>{page ?? <NotFound />}</div></main>
         </SidePanels>
-        {box?.show({ onSaved: () => setSaves((n) => n + 1), onClose: closeBox })}
+        {record?.show({ onSaved: () => setSaves((n) => n + 1), onClose: closeRecord, saves })}
+        {box?.show({ onSaved: () => setSaves((n) => n + 1), onClose: closeBox, saves })}
       </div>
     </OrgContext.Provider>
   );
