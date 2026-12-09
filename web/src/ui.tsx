@@ -1,6 +1,7 @@
 /** Small building blocks shared by every screen. */
 
 import type { ComponentChildren } from 'preact';
+import { useBoxHead } from './recordbox';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError } from './api';
 
@@ -58,6 +59,10 @@ export function Loading({ result, children }: { result: Loaded<unknown>; childre
 // Layout
 
 export function PageHeader({ title, intro, actions }: { title: string; intro?: string; actions?: ComponentChildren }) {
+  // In a record's box the box shows the title.
+  const boxed = useBoxHead();
+  useEffect(() => boxed?.({ title, intro }), [boxed, title, intro]);
+  if (boxed) return actions ? <div class="page-header__actions box-record__actions">{actions}</div> : null;
   return (
     <header class="page-header">
       <div>
