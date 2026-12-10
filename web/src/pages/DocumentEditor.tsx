@@ -7,6 +7,7 @@ import { accountLabel, TYPE_WORDS, useLookups, type Lookups } from '../data';
 import type { KindInfo } from '../docs';
 import { sum, today, useLabels, useMoney, useOrg } from '../org';
 import { FormBox } from '../box';
+import { BoxPages } from '../fit';
 import { navigate } from '../router';
 import { Field, Notice, Select, TextArea, useLoad, useSubmit } from '../ui';
 import { WhileLoading } from './TransactionForm';
@@ -153,64 +154,67 @@ function Editor({ kind, data, existing, related, onSaved, onClose }: {
         </div>
         {contacts.length === 0 && <Notice>Add a {sale ? 'customer' : 'supplier'} in Contacts first.</Notice>}
 
-        <table class="lines">
-          <thead>
-            <tr>
-              {data.items.length > 0 && <th>Item</th>}
-              <th>Description</th>
-              <th class="num">Qty</th>
-              <th class="num">Price</th>
-              <th>Account</th>
-              {org.tax.registered && <th>{words.tax}</th>}
-              <th class="num">Amount</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((line) => (
-              <tr key={line.key}>
-                {data.items.length > 0 && (
-                  <td>
-                    <select aria-label="Item" value={line.item} onChange={(e) => pickItem(line.key, e.currentTarget.value)}>
-                      <option value="">—</option>
-                      {data.items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
-                    </select>
-                  </td>
-                )}
-                <td><input aria-label="Description" value={line.description} onInput={(e) => update(line.key, { description: e.currentTarget.value })} /></td>
-                <td class="num"><input aria-label="Quantity" inputMode="decimal" class="qty" value={line.quantity} onInput={(e) => update(line.key, { quantity: e.currentTarget.value.trim() })} /></td>
-                <td class="num"><input aria-label="Price" inputMode="decimal" required value={line.unit_price} onInput={(e) => update(line.key, { unit_price: e.currentTarget.value.trim() })} /></td>
-                <td>
-                  <select aria-label="Account" required value={line.account} onChange={(e) => pickAccount(line.key, e.currentTarget.value)}>
-                    <option value="">Choose…</option>
-                    {order.map((type) => {
-                      const group = accounts.filter((a) => a.type === type);
-                      return group.length ? (
-                        <optgroup key={type} label={TYPE_WORDS[type]}>
-                          {group.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-                        </optgroup>
-                      ) : null;
-                    })}
-                  </select>
-                </td>
-                {org.tax.registered && (
-                  <td>
-                    <select aria-label={words.tax} value={line.tax_code} onChange={(e) => update(line.key, { tax_code: e.currentTarget.value })}>
-                      <option value="">None</option>
-                      {data.taxCodes.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-                    </select>
-                  </td>
-                )}
-                <td class="num">{money(lineTotal(line))}</td>
-                <td>
-                  {lines.length > 1 && (
-                    <button type="button" class="link-button" aria-label="Remove line" onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}>✕</button>
-                  )}
-                </td>
+        {/* A page of lines at a time, so the box never scrolls. */}
+        <BoxPages items={lines} row={46} followNew>{(shown) => (
+          <table class="lines">
+            <thead>
+              <tr>
+                {data.items.length > 0 && <th>Item</th>}
+                <th>Description</th>
+                <th class="num">Qty</th>
+                <th class="num">Price</th>
+                <th>Account</th>
+                {org.tax.registered && <th>{words.tax}</th>}
+                <th class="num">Amount</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {shown.map((line) => (
+                <tr key={line.key}>
+                  {data.items.length > 0 && (
+                    <td>
+                      <select aria-label="Item" value={line.item} onChange={(e) => pickItem(line.key, e.currentTarget.value)}>
+                        <option value="">—</option>
+                        {data.items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+                      </select>
+                    </td>
+                  )}
+                  <td><input aria-label="Description" value={line.description} onInput={(e) => update(line.key, { description: e.currentTarget.value })} /></td>
+                  <td class="num"><input aria-label="Quantity" inputMode="decimal" class="qty" value={line.quantity} onInput={(e) => update(line.key, { quantity: e.currentTarget.value.trim() })} /></td>
+                  <td class="num"><input aria-label="Price" inputMode="decimal" required value={line.unit_price} onInput={(e) => update(line.key, { unit_price: e.currentTarget.value.trim() })} /></td>
+                  <td>
+                    <select aria-label="Account" required value={line.account} onChange={(e) => pickAccount(line.key, e.currentTarget.value)}>
+                      <option value="">Choose…</option>
+                      {order.map((type) => {
+                        const group = accounts.filter((a) => a.type === type);
+                        return group.length ? (
+                          <optgroup key={type} label={TYPE_WORDS[type]}>
+                            {group.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
+                          </optgroup>
+                        ) : null;
+                      })}
+                    </select>
+                  </td>
+                  {org.tax.registered && (
+                    <td>
+                      <select aria-label={words.tax} value={line.tax_code} onChange={(e) => update(line.key, { tax_code: e.currentTarget.value })}>
+                        <option value="">None</option>
+                        {data.taxCodes.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                      </select>
+                    </td>
+                  )}
+                  <td class="num">{money(lineTotal(line))}</td>
+                  <td>
+                    {lines.length > 1 && (
+                      <button type="button" class="link-button" aria-label="Remove line" onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}>✕</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}</BoxPages>
         <div class="lines__foot">
           <button type="button" class="link-button" onClick={() => setLines((all) => [...all, blank()])}>+ Add a line</button>
           <div class="lines__total">

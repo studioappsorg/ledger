@@ -90,11 +90,11 @@ function recordAt(path: string): Box | null {
       <RecordBox key={`${first}/${second}`} onClose={onClose}><div key={saves}>{show()}</div></RecordBox>
     ),
   });
-  if (first === 'transactions' && !third) return record('/money-in', () => <TransactionDetail id={second} />);
+  if (first === 'transactions' && (!third || ['receipts', 'journal', 'history'].includes(third))) return record('/money-in', () => <TransactionDetail id={second} />);
   if (first === 'contacts') return record('/contacts', () => <ContactDetail id={second} />);
   if (first === 'repeating' && !third) return record('/repeating-invoices', () => <RepeatDetail id={second} />);
   const kind = kindByPath(first);
-  if (kind && (!third || third === 'edit')) return record(`/${first}`, () => <DocumentDetail kind={kind} id={second} />);
+  if (kind && (!third || ['edit', 'payments', 'attachments', 'history'].includes(third))) return record(`/${first}`, () => <DocumentDetail kind={kind} id={second} />);
   return null;
 }
 

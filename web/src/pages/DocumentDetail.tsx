@@ -4,7 +4,9 @@ import { useState } from 'preact/hooks';
 import { api, type Account, type Doc, type Page } from '../api';
 import { capitalise, KINDS, statusTone, type KindInfo } from '../docs';
 import { formatDay, today, useLabels, useMoney } from '../org';
-import { Link, navigate } from '../router';
+import { Link, navigate, usePath } from '../router';
+import { Tabs, type Tab } from '@studioapps/ui';
+import { BoxPages } from '../fit';
 import { Button, describe, Field, Loading, Notice, PageHeader, Select, useLoad } from '../ui';
 import { ask, FormBox } from '../box';
 import { Attachments } from './Attachments';
@@ -15,6 +17,7 @@ import { BASE } from '../studio';
 
 export function DocumentDetail({ kind, id }: { kind: KindInfo; id: string }) {
   const money = useMoney();
+  const path = usePath();
   const words = useLabels();
   const [result, reload] = useLoad(() => api<Doc>(`/${kind.path}/${id}`), [id]);
   const [busy, setBusy] = useState(false);
@@ -120,75 +123,82 @@ export function DocumentDetail({ kind, id }: { kind: KindInfo; id: string }) {
             {paying && <PaymentForm kind={kind} doc={doc} onDone={() => { setPaying(false); reload(); setDone('Payment recorded.'); }} onCancel={() => setPaying(false)} />}
             {approved && kind.credit && doc.remaining && doc.remaining !== '0.00' && <ApplyCredit kind={kind} doc={doc} onDone={reload} />}
 
-            <section class="card">
-              <table class="table table--plain">
-                <thead>
-                  <tr>
-                    <th>Description</th>
-                    <th class="num">Qty</th>
-                    <th class="num">Price</th>
-                    <th>Account</th>
-                    <th>{words.tax}</th>
-                    <th class="num">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {doc.lines.map((line) => (
-                    <tr key={line.line_no}>
-                      <td>{line.description}</td>
-                      <td class="num">{line.quantity}</td>
-                      <td class="num">{money(line.unit_price)}</td>
-                      <td class="muted">{line.account.code} {line.account.name}</td>
-                      <td class="muted">{line.tax_code ?? ''}</td>
-                      <td class="num">{money(line.amount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <dl class="totals">
-                <div><dt>Subtotal</dt><dd>{money(doc.subtotal)}</dd></div>
-                <div><dt>{words.tax}{doc.amounts === 'inclusive' ? ' included' : ''}</dt><dd>{money(doc.tax)}</dd></div>
-                <div class="totals__main"><dt>Total</dt><dd>{money(doc.total)}</dd></div>
-                {doc.paid && doc.paid !== '0.00' && <div><dt>Paid</dt><dd>−{money(doc.paid)}</dd></div>}
-                {doc.credited && doc.credited !== '0.00' && <div><dt>Credited</dt><dd>−{money(doc.credited)}</dd></div>}
-                {doc.balance !== undefined && approved && <div class="totals__main"><dt>Owing</dt><dd>{money(doc.balance)}</dd></div>}
-                {doc.remaining !== undefined && approved && <div class="totals__main"><dt>Unused</dt><dd>{money(doc.remaining)}</dd></div>}
-              </dl>
-              {doc.notes && <p class="muted">{doc.notes}</p>}
-              {doc.reference && <p class="muted small">Reference: {doc.reference}</p>}
-            </section>
-            <History type="document" id={id} />
-
-            <Attachments
-              objectType="document"
-              objectId={id}
-              title={kind.side === 'purchase' ? "The supplier's bill" : 'Attachments'}
-              empty={kind.side === 'purchase' ? 'Attach the PDF or a photo of the bill.' : 'Nothing attached.'}
-            />
-
-            {doc.payments && doc.payments.length > 0 && (
-              <section class="card">
-                <h2 class="card__title">Payments and credits</h2>
-                <table class="table table--plain">
-                  <tbody>
-                    {doc.payments.map((p) => (
-                      <tr key={`${p.type}-${p.id}`} class={p.void ? 'is-void' : undefined}>
-                        <td>{formatDay(p.date)}</td>
-                        <td>{p.type === 'payment' ? 'Payment' : `${capitalise(KINDS[p.type as keyof typeof KINDS]?.one ?? p.type)} ${p.number ?? ''}`}</td>
-                        <td class="num">{money(p.amount)}</td>
-                        <td class="cell-actions">
-                          {p.type === 'payment' && !p.void && (
-                            <Button busy={busy} onClick={async () => { if (await ask('Void this payment?', 'Void it', 'The amount will be owing again.')) act(() => api(`/payments/${p.id}/void`, 'POST', {}), 'Payment voided.'); }}>
-                              Void
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </section>
-            )}
+            <Tabs label={title} address={path} tabs={[
+              [`/${kind.path}/${id}`, 'Lines', () => (
+                <section class="card">
+                  <BoxPages items={doc.lines} row={41}>{(shown) => (
+                    <table class="table table--plain">
+                      <thead>
+                        <tr>
+                          <th>Description</th>
+                          <th class="num">Qty</th>
+                          <th class="num">Price</th>
+                          <th>Account</th>
+                          <th>{words.tax}</th>
+                          <th class="num">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {shown.map((line) => (
+                          <tr key={line.line_no}>
+                            <td>{line.description}</td>
+                            <td class="num">{line.quantity}</td>
+                            <td class="num">{money(line.unit_price)}</td>
+                            <td class="muted">{line.account.code} {line.account.name}</td>
+                            <td class="muted">{line.tax_code ?? ''}</td>
+                            <td class="num">{money(line.amount)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}</BoxPages>
+                  <dl class="totals">
+                    <div><dt>Subtotal</dt><dd>{money(doc.subtotal)}</dd></div>
+                    <div><dt>{words.tax}{doc.amounts === 'inclusive' ? ' included' : ''}</dt><dd>{money(doc.tax)}</dd></div>
+                    <div class="totals__main"><dt>Total</dt><dd>{money(doc.total)}</dd></div>
+                    {doc.paid && doc.paid !== '0.00' && <div><dt>Paid</dt><dd>−{money(doc.paid)}</dd></div>}
+                    {doc.credited && doc.credited !== '0.00' && <div><dt>Credited</dt><dd>−{money(doc.credited)}</dd></div>}
+                    {doc.balance !== undefined && approved && <div class="totals__main"><dt>Owing</dt><dd>{money(doc.balance)}</dd></div>}
+                    {doc.remaining !== undefined && approved && <div class="totals__main"><dt>Unused</dt><dd>{money(doc.remaining)}</dd></div>}
+                  </dl>
+                  {doc.notes && <p class="muted">{doc.notes}</p>}
+                  {doc.reference && <p class="muted small">Reference: {doc.reference}</p>}
+                </section>
+              )],
+              ...(doc.payments && doc.payments.length > 0 ? [[`/${kind.path}/${id}/payments`, 'Payments and credits', () => (
+                <section class="card">
+                  <BoxPages items={doc.payments!} row={49}>{(shown) => (
+                    <table class="table table--plain">
+                      <tbody>
+                        {shown.map((p) => (
+                          <tr key={`${p.type}-${p.id}`} class={p.void ? 'is-void' : undefined}>
+                            <td>{formatDay(p.date)}</td>
+                            <td>{p.type === 'payment' ? 'Payment' : `${capitalise(KINDS[p.type as keyof typeof KINDS]?.one ?? p.type)} ${p.number ?? ''}`}</td>
+                            <td class="num">{money(p.amount)}</td>
+                            <td class="cell-actions">
+                              {p.type === 'payment' && !p.void && (
+                                <Button busy={busy} onClick={async () => { if (await ask('Void this payment?', 'Void it', 'The amount will be owing again.')) act(() => api(`/payments/${p.id}/void`, 'POST', {}), 'Payment voided.'); }}>
+                                  Void
+                                </Button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}</BoxPages>
+                </section>
+              )] as Tab] : []),
+              [`/${kind.path}/${id}/attachments`, kind.side === 'purchase' ? "The supplier's bill" : 'Attachments', () => (
+                <Attachments
+                  objectType="document"
+                  objectId={id}
+                  title={kind.side === 'purchase' ? "The supplier's bill" : 'Attachments'}
+                  empty={kind.side === 'purchase' ? 'Attach the PDF or a photo of the bill.' : 'Nothing attached.'}
+                />
+              )],
+              [`/${kind.path}/${id}/history`, 'History', () => <History type="document" id={id} shown />],
+            ]} />
           </>
         );
       }}
