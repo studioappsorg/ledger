@@ -987,3 +987,20 @@ a.btn--primary { color: #fff; }
 .box-record__actions { margin-bottom: 10px; }
 .box-record .ui-tabs { margin-bottom: 10px; }
 .box-record .totals { margin-top: 8px; }
+
+.howto__more { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--ui-border); }
+/* Help: close together and full width, as in Timekeeper, so the questions fit without scrolling */
+.help { gap: 6px; max-width: none; }
+.help .card + .card { margin-top: 0; }
+.shell--app .content .help .card, .help .card.help-topic { padding: 8px 16px; }
+.help-topic summary h2 { font-size: 15px; }
+.help .card { margin: 0; }
+@media (min-width: 900px) { .help { grid-template-columns: 1fr 1fr; align-items: start; } }
+.shell--app .content .help > .card { margin: 0; }
+.help > details[open] { grid-column: 1 / -1; }
+
+/* First steps */
+.welcome__done { margin-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+.step__body .actions { display: flex; gap: 12px; align-items: center; }
+.help__again { margin-top: 10px; }
+.link-btn { border: 0; background: none; color: var(--ui-link); cursor: pointer; padding: 0; text-decoration: underline; font-size: inherit; }

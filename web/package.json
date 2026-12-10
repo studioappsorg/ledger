@@ -1,6 +1,6 @@
 {
   "name": "ledger-web",
-  "version": "0.19.1",
+  "version": "0.19.2",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -11,7 +11,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@studioapps/ui": "https://github.com/studioappsorg/studioapps-common/releases/download/v0.3.0/studioapps-ui-0.3.0.tgz",
+    "@studioapps/ui": "https://github.com/studioappsorg/studioapps-common/releases/download/v0.4.1/studioapps-ui-0.4.1.tgz",
     "preact": "^11.2.0"
   },
   "devDependencies": {
