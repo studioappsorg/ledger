@@ -21,6 +21,7 @@ import { RecordBox } from '../recordbox';
 import { describe, Notice } from '../ui';
 import { Account } from './Account';
 import { Help } from './Help';
+import { FirstSteps } from './FirstSteps';
 import { ContactDetail } from './ContactDetail';
 import { Bank } from './Bank';
 import { Contacts } from './Contacts';
@@ -60,6 +61,7 @@ const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/repeating-bills', () => <RepeatingList key="bill" kind="bill" />],
   ['/account', () => <Account />],
   ['/help', () => <Help />],
+  ['/welcome', () => <FirstSteps />],
 ];
 
 /** /invoices, /invoices/:id, and the same for every kind. */
@@ -164,7 +166,7 @@ function Books() {
     );
   }
   if (!org) return null;
-  if (!org.pack) return <Welcome onDone={refresh} initialName={org.name} />;
+  if (!org.pack) return <Welcome onDone={async () => { navigate('/welcome', { replace: true }); await refresh(); }} initialName={org.name} />;
 
   // The design editor has the whole window.
   const design = match('/settings/designs/:id', path);

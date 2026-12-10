@@ -7,7 +7,7 @@ import { PageHeader } from '../ui';
 
 function Topic({ title, children }: { title: string; children: ComponentChildren }) {
   return (
-    <details class="card help-topic">
+    <details class="card help-topic" name="help">
       <summary><h2>{title}</h2></summary>
       {children}
     </details>
@@ -157,6 +157,7 @@ export function Help() {
           </p>
         </Topic>
       </div>
+      <p class="muted small help__again">Getting started again: <Link href="/welcome">the first steps</Link>.</p>
     </>
   );
 }

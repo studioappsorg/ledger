@@ -3,6 +3,8 @@
  * know. Shown in the right panel. Plain words, and the exact words on the buttons.
  */
 
+import { Link } from './router';
+
 interface HowTo { steps?: string[]; good?: string[] }
 
 /** Most specific first: the first that matches is used. */
@@ -150,6 +152,9 @@ const HOW_TO: Array<[screen: RegExp, help: HowTo]> = [
   [/^\/help/, {
     good: ['Click a question to see its answer.'],
   }],
+  [/^\/welcome/, {
+    good: ['Do these in order. It takes a few minutes.', 'You can change everything later.'],
+  }],
   [/^\/$/, {
     steps: ['Got paid? Press Receive money.', 'Bought something? Press Spend money.', 'Look on the left for anything that needs doing.'],
     good: ['Being paid later? Send an invoice instead.'],
@@ -169,6 +174,7 @@ export function HowToPanel({ path }: { path: string }) {
       {help.steps && <ol class="howto__steps">{help.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
       {help.good && help.steps && <h3>Good to know</h3>}
       {help.good && <ul class="howto__good">{help.good.map((g) => <li key={g}>{g}</li>)}</ul>}
+      {path !== '/help' && <p class="howto__more"><Link href="/help">More answers</Link></p>}
     </div>
   );
 }
