@@ -1,6 +1,6 @@
 /** The chart of accounts, by type, with adding, renaming, bank flags and archiving. */
 
-import { Pages } from '@studioapps/ui';
+import { Pages } from '../fit';
 import { useState } from 'preact/hooks';
 import { api, type Account, type AccountType } from '../api';
 import { TYPE_WORDS } from '../data';

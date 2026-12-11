@@ -1,6 +1,6 @@
 /** Products and services: a price, an account and a tax code, so a line fills in with one pick. */
 
-import { Pages } from '@studioapps/ui';
+import { Pages } from '../fit';
 import { useState } from 'preact/hooks';
 import { api, type Account, type Item, type TaxCode } from '../api';
 import { accountLabel, useLookupsReloadable } from '../data';

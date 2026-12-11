@@ -1,6 +1,6 @@
 /** Home: what's in the bank, this month at a glance, and the latest entries. */
 
-import { Pages } from '@studioapps/ui';
+import { Pages } from '../fit';
 import { api, type Account, type Page, type Transaction, type TrialBalance } from '../api';
 import { formatDay, today, useLabels, useMoney, useOrg, sum } from '../org';
 import { Link } from '../router';

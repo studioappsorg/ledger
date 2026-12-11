@@ -1,7 +1,7 @@
 /** Getting paid: the overdue list with reminders, an invoice's reminder, and a customer's
  * statement. */
 
-import { Pages } from '@studioapps/ui';
+import { Pages } from './fit';
 import { useEffect, useState } from 'preact/hooks';
 import { api, type Contact, type Doc } from './api';
 import { formatDay, today, useMoney } from './org';

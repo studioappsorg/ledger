@@ -3,7 +3,7 @@
  * enter it as a bill, file it with something already recorded, or put it aside.
  */
 
-import { Pages } from '@studioapps/ui';
+import { Pages } from '../fit';
 import { useState } from 'preact/hooks';
 import { api, type Doc, type Page, type Transaction } from '../api';
 import { KINDS } from '../docs';
