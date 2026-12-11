@@ -89,3 +89,75 @@ export function BoxPages<T>({ items, row, followNew = false, children }: {
     </div>
   );
 }
+
+/**
+ * A list that's all here already, a page's worth at a time, on a page (not in a popup).
+ *
+ * Replaces the kit's Pages (0.19.3): that one works out how many rows fit from `row`, a guess,
+ * and when the real rows are taller the list overflows, is trimmed, then is worked out from the
+ * guess again: round and round, and the page freezes (Settings → Accounts → Expense). Here the
+ * guess is used only until some rows are showing; after that the rows' real height counts, and
+ * once a page has been fitted it only ever gets shorter, until the window or the list changes.
+ */
+export function Pages<T>({ items, row, head = 38, children }: {
+  items: T[];
+  row: number;
+  head?: number;
+  children: (shown: T[]) => ComponentChildren;
+}) {
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  // Bumped when the window or the list changes: the only times a page may grow again.
+  const [round, setRound] = useState(0);
+  const settled = useRef(false);
+  useLayoutEffect(() => {
+    const at = box.current!;
+    const pane = at.closest<HTMLElement>('.ui-tabpage__page, .content');
+    if (!pane) return;
+    let width = innerWidth, height = pane.clientHeight;
+    const watch = new ResizeObserver(() => {
+      if (innerWidth === width && pane.clientHeight === height) return;
+      width = innerWidth; height = pane.clientHeight;
+      settled.current = false; setRound((n) => n + 1);
+    });
+    watch.observe(pane);
+    return () => watch.disconnect();
+  }, []);
+  useLayoutEffect(() => { settled.current = false; setRound((n) => n + 1); }, [items.length]);
+  const pages = Math.max(1, Math.ceil(items.length / (size || 1)));
+  const here = Math.min(page, pages - 1);
+  const shown = size > 0 ? items.slice(here * size, (here + 1) * size) : [];
+  useLayoutEffect(() => {
+    const at = box.current!;
+    const pane = at.closest<HTMLElement>('.ui-tabpage__page, .content');
+    if (!pane || !at.offsetParent) return; // in a tab that isn't showing
+    if (innerWidth <= 760) { if (size !== 10) setSize(10); return; }
+    // The rows' real height once some are showing: table rows, or else the list's own items.
+    // Measured one by one, so the table's own edges and headings don't count as rows.
+    const list = at.firstElementChild as HTMLElement | null;
+    const rows = Array.from(at.querySelectorAll<HTMLElement>('tbody > tr'));
+    const items = rows.length ? rows : list && !list.classList.contains('ui-pager') ? Array.from(list.children) as HTMLElement[] : [];
+    const each = shown.length && items.length ? Math.max(20, items.reduce((total, r) => total + r.offsetHeight, 0) / items.length) : row;
+    const pager = at.querySelector<HTMLElement>(':scope > .ui-pager');
+    const extra = shown.length && items.length ? at.offsetHeight - (pager ? pager.offsetHeight : 0) - each * items.length : head;
+    const top = at.getBoundingClientRect().top + pane.scrollTop;
+    const room = pane.getBoundingClientRect().bottom + pane.scrollTop - top - 70; // 70: the page buttons
+    let next = Math.max(3, Math.floor((room - extra) / each));
+    // Still scrolling: one fewer for every row it's over by.
+    const over = pane.scrollHeight - pane.clientHeight;
+    if (shown.length && over > 1) next = Math.max(3, Math.min(next, shown.length - Math.ceil(over / each)));
+    // One fit per change of window or list; after it, only shorter, so rows of different heights
+    // can't make it see-saw.
+    if (settled.current && size > 0) next = Math.min(next, size);
+    settled.current = size > 0 || shown.length > 0;
+    if (next !== size) setSize(next);
+  });
+  void round;
+  return (
+    <div ref={box}>
+      {size > 0 && children(shown)}
+      {size > 0 && <Pager page={here} pages={pages} total={items.length} onPage={setPage} />}
+    </div>
+  );
+}

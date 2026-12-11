@@ -4,7 +4,7 @@
  * nothing is left, the books agree with the bank.
  */
 
-import { Pages } from '@studioapps/ui';
+import { Pages } from '../fit';
 import { useEffect, useState } from 'preact/hooks';
 import { api, uploadForm, type Account, type BankAccountStatus, type BankLine, type BankRule, type TaxCode } from '../api';
 import { accountLabel, TYPE_WORDS } from '../data';

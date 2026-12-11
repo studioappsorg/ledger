@@ -1,7 +1,7 @@
 /** Repeating invoices and bills: the lists (a tab in Sales and Purchases), one repeat's
  * schedule and lines, and setting one up from an invoice or bill. */
 
-import { Pages } from '@studioapps/ui';
+import { Pages } from './fit';
 import { useState } from 'preact/hooks';
 import { api, type Doc } from './api';
 import { capitalise, KINDS } from './docs';
