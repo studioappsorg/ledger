@@ -226,6 +226,7 @@ def _behind_hub(settings: Settings, lifespan: Any) -> FastAPI:
     # The sample company is built through the API, signed in as its owner, from inside the
     # server: that goes to a copy of the app without the gateway's checks.
     inner.state.plain = _app(settings)
+    outer.state.plain = inner.state.plain  # and the Demo module's sample books (demo.py), from /_studio
     inner.add_middleware(HubScope, settings=settings)
     outer.mount(settings.base_path or "/", inner)
     # Added last, run first: only the gateway gets past, and only its X-Forwarded-For counts.

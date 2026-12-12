@@ -61,6 +61,14 @@ Ledger's. Set `STUDIO_HUB=on` and Ledger:
 StudioHub sets all of these when it installs Ledger. API keys still work, each on its own
 set of books, through `/ledger/api/v1/`.
 
+**The Demo module's sample business.** For a demo or trial account, StudioHub (0.10.1 or later) can
+ask Ledger to load Swan River Yoga's books (`GET` and `POST /_studio/accounts/{account}/demo[/load]`,
+format 1 from studioappsorg/demo `docs/formats/ledger.md`). Ledger makes new books and builds a
+year of them through its own API, signed in as the studio's manager, so they balance and are in
+the audit trail; nothing is emailed or reported to the hub while it does. Only into an account whose
+books are empty; on a reset, every set of books in the (demo) account is removed first, without a
+final backup.
+
 StudioHub's backups and exports hold each account's folder, so they have the books themselves.
 They don't yet hold `_apps/ledger/`, which lists the books and holds API keys: back that folder up
 too until they do.

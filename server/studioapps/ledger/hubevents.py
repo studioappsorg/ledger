@@ -50,6 +50,10 @@ def _post(body: dict[str, Any]) -> None:
 send: Sender = _post
 """Replaced in tests."""
 
+quiet_books: set[str] = set()
+"""Books being filled with the Demo module's sample business (demo.py): what's loaded is the past,
+so none of it is reported."""
+
 
 def emit(
     event_type: str,
@@ -70,6 +74,8 @@ def emit(
         return
     # Each set of books is a folder named for it: books/<entity id>/ledgerstudio.db.
     books = saved[0].parent.name if saved and saved[0].parent.name.startswith("ent_") else ""
+    if books and books in quiet_books:
+        return
     if link:
         link = f"{_settings.base_path}{link}" + (f"?books={books}" if books else "")
     body = {
