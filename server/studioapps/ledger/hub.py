@@ -40,7 +40,7 @@ from http.cookies import SimpleCookie
 from typing import Annotated, Any
 from urllib.parse import quote, unquote
 
-from fastapi import APIRouter, Depends, Header, Response
+from fastapi import APIRouter, Depends, Header, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from studioapps.hub import HubKeys, get_json
@@ -97,6 +97,8 @@ MANIFEST: dict[str, Any] = {
     ],
     # Contract 2: what StudioHub's automations can ask Ledger to do (automation.py).
     "actions": MANIFEST_ACTIONS,
+    # It loads the Demo module's sample business (demo.py).
+    "demo": {"format": 1},
 }
 
 ASGIApp = Callable[[MutableMapping[str, Any], Any, Any], Awaitable[None]]
@@ -787,5 +789,56 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         finally:
             main.close()
         return Response(status_code=204 if changed else 404)
+
+    # The Demo module's sample business (demo.py; StudioHub README "Demo accounts").
+
+    @router.get("/accounts/{account}/demo", dependencies=signed)
+    def demo_status(account: str) -> dict[str, Any]:
+        from . import demo
+
+        main = main_db()
+        try:
+            return {
+                "empty": demo.is_empty(settings, main, account_by_name(main, account)),
+                "format": demo.FORMAT,
+            }
+        finally:
+            main.close()
+
+    @router.post("/accounts/{account}/demo/load", dependencies=signed)
+    def demo_load(account: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
+        """New books with the sample business, built through Ledger's own API as the studio's
+        manager (the first of `records.staff` with a StudioHub ID). Takes a while."""
+        from . import demo
+
+        hub_ids = {str(k): str(v) for k, v in (body.get("people") or {}).items()}
+        staff = [s for s in (body.get("records") or {}).get("staff") or [] if hub_ids.get(s.get("key", ""))]
+        if not staff:
+            raise ProblemError(422, "bad-demo", "The sample data needs a member of staff who signs in")
+        main = main_db()
+        try:
+            account_id = account_by_name(main, account)
+            if body.get("replace"):
+                demo.clear(settings, main, account_id)
+            elif not demo.is_empty(settings, main, account_id):
+                raise ProblemError(409, "not-empty", "This account already has books with something in them")
+            manager = staff[0]
+            with transaction(main):
+                user_id = upsert_user(
+                    main, hub_ids[manager["key"]], manager["email"], manager.get("name", "")
+                )
+                set_access(main, account_id, user_id, "bookkeeper")
+            app = getattr(request.app.state, "plain", request.app)
+            try:
+                entity_id, result = demo.make(app, settings, main, account_id, user_id, body)
+            except demo.DemoError as exc:
+                raise ProblemError(422, "bad-demo", "The sample data isn't valid", str(exc)) from exc
+            with transaction(main):
+                # Built as the manager (owner of the new books meanwhile); now the hub's role again.
+                set_access(main, account_id, user_id, "bookkeeper")
+            result["ids"]["books"] = entity_id
+            return result
+        finally:
+            main.close()
 
     return router
