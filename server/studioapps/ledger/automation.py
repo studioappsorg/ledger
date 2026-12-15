@@ -16,6 +16,7 @@ as `caused_by`, so a loop between automations stops.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -81,6 +82,17 @@ MANIFEST_ACTIONS: list[dict[str, Any]] = [
                 "approve": {"type": "boolean"},
                 "paid": {"type": "boolean"},
                 "bank_account": {"type": "string", "maxLength": 40},
+                "source": {
+                    "type": "object",
+                    "description": "What the invoice is for in another app (a booking, an order)",
+                    "required": ["app", "id"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "app": {"type": "string", "minLength": 1, "maxLength": 40},
+                        "id": {"type": "string", "minLength": 1, "maxLength": 100},
+                        "name": {"type": "string", "maxLength": 200},
+                    },
+                },
             },
         },
         "returns": ["invoice_id", "number", "status", "total", "balance", "contact_id", "url", "books"],
@@ -139,6 +151,7 @@ PAID_EXAMPLE: dict[str, Any] = {
     "reference": "Order 1001",
     "payment_id": "pay_01JEXAMPLE0000000000000000",
     "books": "ent_01JEXAMPLE0000000000000000",
+    "source": {"app": "bookings", "id": "bkg_01JEXAMPLE0000000000000000", "name": "Massage, 60 minutes"},
 }
 
 
@@ -280,6 +293,24 @@ def _pay(
     )  # fmt: skip
 
 
+def source_of(given: Any) -> dict[str, str] | None:
+    """`{app, id, name}`: what an invoice is for in another app, or None."""
+    if not isinstance(given, dict):
+        return None
+    app, id_ = str(given.get("app") or "").strip()[:40], str(given.get("id") or "").strip()[:100]
+    if not app or not id_:
+        return None
+    return {"app": app, "id": id_, "name": str(given.get("name") or "").strip()[:200]}
+
+
+def stored_source(value: str | None) -> dict[str, str] | None:
+    """A document's `source` column, as `invoice.paid` reports it."""
+    try:
+        return source_of(json.loads(value)) if value else None
+    except ValueError:
+        return None
+
+
 def invoice_create(conn: sqlite3.Connection, given: dict[str, Any], where: Where) -> dict[str, Any]:
     who = actor(where.entity_id)
     contact_id = _contact(conn, who, given)
@@ -296,6 +327,11 @@ def invoice_create(conn: sqlite3.Connection, given: dict[str, Any], where: Where
         reference=_text(given, "reference", 100), inclusive=given.get("amounts") == "inclusive",
         notes=_text(given, "notes", 2000), lines=_lines(conn, given),
     )  # fmt: skip
+    source = source_of(given.get("source"))
+    if given.get("source") is not None and source is None:
+        raise ProblemError(422, "bad-input", "source needs the app and the id of what the invoice is for")
+    if source:
+        conn.execute("UPDATE documents SET source = ? WHERE id = ?", (json.dumps(source), invoice_id))
     if given.get("approve", True) or given.get("paid"):
         documents.approve(conn, who, INVOICE, invoice_id)
     if given.get("paid"):
