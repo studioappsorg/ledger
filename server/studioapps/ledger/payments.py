@@ -119,6 +119,7 @@ def record(
 def _report_paid(conn: sqlite3.Connection, payment_id: str, document_ids: list[str]) -> None:
     """Invoices this payment paid off, for StudioHub's activity feed (behind the hub only)."""
     from . import hubevents
+    from .automation import stored_source
 
     database = Path(conn.execute("PRAGMA database_list").fetchone()[2])
     for document_id in document_ids:
@@ -150,6 +151,8 @@ def _report_paid(conn: sqlite3.Connection, payment_id: str, document_ids: list[s
                 "reference": row["reference"],
                 "payment_id": payment_id,
                 "books": database.parent.name if database.parent.name.startswith("ent_") else None,
+                # What it was for in another app (a booking, an order), when it came from one.
+                "source": stored_source(row["source"]),
             },
             link=f"/invoices/{document_id}",
             saved=(database, "SELECT 1 FROM payments WHERE id = ? AND voided_at IS NULL", (payment_id,)),

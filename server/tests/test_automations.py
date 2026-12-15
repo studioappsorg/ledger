@@ -147,3 +147,35 @@ def test_new_books_have_no_invoices_from_elsewhere(client: TestClient, sample: s
     made = act(client, "invoice.create", {**INVOICE, "books": other}, "run_01:1")
     # Fresh books have no chart of accounts yet, so there's nothing to post to.
     assert made.status_code == 422
+
+
+def test_an_invoice_for_a_booking_says_so_when_paid(
+    client: TestClient,  # noqa: F811
+    sample: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """StudioHub's recipes tell "Booking paid" from "Website sale" by the invoice's source (F7)."""
+    sent: list[dict[str, Any]] = []
+    done = threading.Event()
+
+    def capture(body: dict[str, Any]) -> None:
+        sent.append(body)
+        if body["data"].get("payment_id") and body.get("caused_by") == "run_09":
+            done.set()
+
+    monkeypatch.setattr(hubevents, "send", capture)
+    monkeypatch.setattr(hubevents, "SAVED_WAIT", 0.05)
+    source = {"app": "bookings", "id": "bkg_1", "name": "Massage, 60 minutes"}
+    invoice = act(client, "invoice.create", {**INVOICE, "source": source}, "run_09:1", run="run_09").json()
+    plain = act(client, "invoice.create", INVOICE, "run_10:1", run="run_10").json()
+    act(client, "payment.record", {"invoice_id": invoice["invoice_id"]}, "run_09:2", run="run_09")
+    assert done.wait(5)
+    event = next(e for e in sent if e["data"].get("invoice_id") == invoice["invoice_id"])
+    assert event["data"]["source"] == source
+    done.clear()
+    act(client, "payment.record", {"invoice_id": plain["invoice_id"]}, "run_10:2", run="run_10")
+    time.sleep(0.3)
+    other = [e for e in sent if e["data"].get("invoice_id") == plain["invoice_id"]]
+    assert other and other[0]["data"]["source"] is None
+    bad = act(client, "invoice.create", {**INVOICE, "source": {"app": "bookings"}}, "run_11:1")
+    assert bad.status_code == 422  # a source names the app and the record
