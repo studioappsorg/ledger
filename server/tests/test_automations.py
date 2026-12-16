@@ -50,7 +50,7 @@ INVOICE = {
 def test_the_manifest_offers_the_actions(client: TestClient) -> None:  # noqa: F811
     manifest = client.get("/_studio/manifest").json()
     offered = {a["id"]: a for a in manifest["actions"]}
-    assert set(offered) == {"invoice.create", "invoice.send", "payment.record"}
+    assert set(offered) == {"invoice.create", "invoice.send", "payment.record", "people.list", "people.link"}
     assert all(a["roles"] == ["owner", "bookkeeper"] for a in offered.values())
     assert manifest["events"][0]["example"]["email"] == "sam@example.com"
 
@@ -179,3 +179,29 @@ def test_an_invoice_for_a_booking_says_so_when_paid(
     assert other and other[0]["data"]["source"] is None
     bad = act(client, "invoice.create", {**INVOICE, "source": {"app": "bookings"}}, "run_11:1")
     assert bad.status_code == 422  # a source names the app and the record
+
+
+def test_people_list_and_link_for_bring_in(client: TestClient, sample: str) -> None:  # noqa: F811
+    """StudioHub F10: everyone with an email in the account's books, merged by email, and their
+    Contact ids kept."""
+    act(
+        client,
+        "invoice.create",
+        {**INVOICE, "customer": {"name": "Zed Zee", "email": "ZED@example.com"}},
+        "r:1",
+    )
+    answer = act(client, "people.list", {"limit": 500}, "people:1")
+    assert answer.status_code == 200, answer.text
+    listed = answer.json()
+    zed = next(p for p in listed["people"] if p["email"] == "zed@example.com")
+    assert zed["name"] == "Zed Zee" and "contact_id" not in zed
+    emails = [p["email"] for p in listed["people"]]
+    assert emails == sorted(emails) and len(emails) == len(set(emails))
+    page = act(client, "people.list", {"limit": 1}, "people:2").json()
+    assert len(page["people"]) == 1 and page["next"] == page["people"][0]["email"]
+    linked = act(
+        client, "people.link", {"links": [{"email": "zed@example.com", "contact_id": "per_9"}]}, "link:1"
+    )
+    assert linked.json()["linked"] >= 1
+    again = act(client, "people.list", {"limit": 500}, "people:3").json()
+    assert next(p for p in again["people"] if p["email"] == "zed@example.com")["contact_id"] == "per_9"

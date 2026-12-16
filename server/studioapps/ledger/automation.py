@@ -37,6 +37,34 @@ _DATE = {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$"}
 _MONEY = {"type": ["string", "number"]}
 WRITERS = ["owner", "bookkeeper"]
 
+_PAGE: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "after": {"type": "string", "maxLength": 320},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 500},
+    },
+}
+_LINKS: dict[str, Any] = {
+    "type": "object",
+    "required": ["links"],
+    "additionalProperties": False,
+    "properties": {
+        "links": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+                "type": "object",
+                "required": ["email", "contact_id"],
+                "properties": {
+                    "email": {"type": "string", "maxLength": 320},
+                    "contact_id": {"type": "string", "maxLength": 40},
+                },
+            },
+        }
+    },
+}
+
 MANIFEST_ACTIONS: list[dict[str, Any]] = [
     {
         "id": "invoice.create",
@@ -133,6 +161,21 @@ MANIFEST_ACTIONS: list[dict[str, Any]] = [
             },
         },
         "returns": ["payment_id", "invoice_id", "number", "status", "balance", "paid"],
+        "roles": WRITERS,
+    },
+    # StudioHub's "Bring in existing contacts" (F10): every set of books' contacts, merged by email.
+    {
+        "id": "people.list",
+        "name": "List people",
+        "input": _PAGE,
+        "returns": ["people", "next"],
+        "roles": WRITERS,
+    },
+    {
+        "id": "people.link",
+        "name": "Keep people's Contact ids",
+        "input": _LINKS,
+        "returns": ["linked"],
         "roles": WRITERS,
     },
 ]

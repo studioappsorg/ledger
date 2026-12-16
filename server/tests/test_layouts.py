@@ -24,7 +24,7 @@ def pdf_text(content: bytes) -> str:
     out = []
     for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", content, re.DOTALL):
         try:
-            out.append(zlib.decompress(stream).decode("latin-1"))
+            out.append(zlib.decompressobj().decompress(stream).decode("latin-1"))
         except zlib.error:
             out.append(stream.decode("latin-1"))
     return "\n".join(out)

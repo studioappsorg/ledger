@@ -722,7 +722,7 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         from .automation import ACTIONS, Where
 
         do = ACTIONS.get(action)
-        if do is None:
+        if do is None and action not in ("people.list", "people.link"):
             raise ProblemError(404, "no-action", f"Ledger has no action {action!r}", None)
         main = main_db()
         try:
@@ -730,6 +730,11 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
             books = home._books(settings, main, account_id)
         finally:
             main.close()
+        if action in ("people.list", "people.link"):  # every set of books, merged by email (people.py)
+            from . import people
+
+            paths = [settings.book(b["id"], account_id).database_path for b in books]
+            return (people.people_list if action == "people.list" else people.people_link)(paths, body)
         wanted = str(body.get("books") or "")
         entity = (
             next((b for b in books if b["id"] == wanted), None) if wanted else (books[0] if books else None)
@@ -740,6 +745,7 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
                 if wanted
                 else ProblemError(422, "no-books", "This account has no books yet", None)
             )
+        assert do is not None
         book = settings.book(entity["id"], account_id)
         where = Where(entity["id"], book.attachments_dir, settings.base_path)
         reset = HUB_ACCOUNT.set(account_id)
