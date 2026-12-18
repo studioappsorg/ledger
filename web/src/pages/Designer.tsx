@@ -5,6 +5,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { toCss } from '@studioapps/ui';
 import { api, postForBlob, titleProblem, uploadForm, type DocumentTitles } from '../api';
 import { Brand } from '../nav';
 import { useOrg } from '../org';
@@ -299,8 +300,8 @@ function PageCanvas({ layout, selected, envelope, onSelect, onChange }: {
     const target = event.currentTarget as HTMLElement;
     target.setPointerCapture(event.pointerId);
     const move = (e: PointerEvent) => {
-      const dx = (e.clientX - startX) / scale;
-      const dy = (e.clientY - startY) / scale;
+      const dx = toCss(e.clientX - startX) / scale;
+      const dy = toCss(e.clientY - startY) / scale;
       if (mode === 'move') onChange(b.id, { x: round(origin.x + dx), y: round(origin.y + dy) });
       else onChange(b.id, { w: Math.max(2, round(origin.w + dx)), h: Math.max(0, round(origin.h + dy)) });
     };

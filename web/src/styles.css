@@ -144,13 +144,13 @@ a.brand--link:hover .brand__accent { text-decoration: underline; }
 
 /* ---- Login and setup --------------------------------------------------- */
 
-.auth { display: grid; place-items: center; min-height: calc(100dvh - var(--studiohub-bar, 0px)); padding: 24px; }
+.auth { display: grid; place-items: center; min-height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px)); padding: 24px; }
 .auth__card { display: flex; flex-direction: column; gap: 16px; width: min(420px, 100%); padding: 32px; }
 .auth__card h1 { font-size: 22px; letter-spacing: -0.3px; }
 
 /* ---- Signed-in layout -------------------------------------------------- */
 
-.shell { display: flex; flex-direction: column; min-height: calc(100dvh - var(--studiohub-bar, 0px)); }
+.shell { display: flex; flex-direction: column; min-height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px)); }
 
 /* The app bar: logo, sections, setup reminder and account, across the top of every screen. */
 .app-bar {
@@ -393,7 +393,7 @@ textarea.code {
 
 /* The bars and any notices take what they need; the panels and preview always fill the
    rest of the window's height, whatever is in them. */
-.editor { display: flex; flex-direction: column; height: 100vh; height: calc(100dvh - var(--studiohub-bar, 0px)); overflow: hidden; }
+.editor { display: flex; flex-direction: column; height: calc(100 * var(--ui-vh, 1vh)); height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px)); overflow: hidden; }
 .editor > * { flex: none; }
 .editor > .editor__body { flex: 1 1 auto; }
 
@@ -533,7 +533,7 @@ body.is-resizing iframe { pointer-events: none; }
   .editor__bar { flex-wrap: wrap; }
   .editor__body { grid-template-columns: 1fr; }
   .splitter { display: none; }
-  .editor__canvas { height: 70vh; }
+  .editor__canvas { height: calc(70 * var(--ui-vh, 1vh)); }
   .editor__panel--left, .editor__panel--right { border: 0; border-top: 1px solid var(--ui-border); }
 }
 
@@ -772,7 +772,7 @@ a.btn--primary { color: #fff; }
 @media (max-width: 720px) { .inbox-card { grid-template-columns: 1fr; } }
 
 /* The design editor */
-.designer { display: flex; flex-direction: column; height: 100vh; height: calc(100dvh - var(--studiohub-bar, 0px)); overflow: hidden; background: var(--ui-bg); }
+.designer { display: flex; flex-direction: column; height: calc(100 * var(--ui-vh, 1vh)); height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px)); overflow: hidden; background: var(--ui-bg); }
 .designer__bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--ui-border); background: var(--ui-surface); flex-wrap: wrap; }
 .designer__bar .brand { font-size: 16px; }
 .designer__back { font-weight: 600; text-decoration: none; white-space: nowrap; }
@@ -830,7 +830,7 @@ a.btn--primary { color: #fff; }
 .columns-editor__row input { padding: 4px 6px; font-size: 13px; border: 1px solid var(--ui-border); border-radius: 6px; background: var(--ui-surface); color: var(--ui-text); min-width: 0; }
 .columns-editor select { padding: 5px 8px; font-size: 13px; }
 .designer__preview { position: fixed; inset: 0; background: rgba(15, 20, 30, 0.55); display: flex; align-items: center; justify-content: center; z-index: 50; }
-.designer__preview-box { width: min(900px, 92vw); height: 92vh; background: var(--ui-surface); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+.designer__preview-box { width: min(900px, calc(92 * var(--ui-vw, 1vw))); height: calc(92 * var(--ui-vh, 1vh)); background: var(--ui-surface); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
 .designer__preview-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--ui-border); }
 .designer__preview-box iframe { flex: 1; border: 0; width: 100%; }
 @media (max-width: 1100px) { .designer__body { grid-template-columns: 180px minmax(0, 1fr) 260px; } }
@@ -965,11 +965,11 @@ a.btn--primary { color: #fff; }
 .ui-tabpage__page > .ui-steps { margin-bottom: 12px; }
 
 /* A box with a table of lines in it. */
-.ui-modal:has(> .box--wide) { width: min(1080px, 96vw); }
+.ui-modal:has(> .box--wide) { width: min(1080px, calc(96 * var(--ui-vw, 1vw))); }
 @media (max-width: 760px) { .box--wide .lines { display: block; overflow-x: auto; } .box--wide .lines td { min-width: 120px; } }
 
 /* A record opened from a list, in a box over it (recordbox.tsx). */
-.ui-modal.box-record { width: min(1080px, 96vw); height: min(860px, 92dvh); }
+.ui-modal.box-record { width: min(1080px, calc(96 * var(--ui-vw, 1vw))); height: min(860px, calc(92 * var(--ui-vh, 1dvh))); }
 .ui-modal.box-record[open] { display: flex; flex-direction: column; }
 .box-record .ui-modal__body { padding-top: 4px; }
 .box-record .crumbs { display: none; }
