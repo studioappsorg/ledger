@@ -2,7 +2,7 @@
  * does this on a page). How many rows fit is what's left of the window after everything else in
  * the popup, so it changes with the window. */
 
-import { Pager } from '@studioapps/ui';
+import { Pager, toCss } from '@studioapps/ui';
 import type { ComponentChildren, RefObject } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 
@@ -21,10 +21,11 @@ function useBoxFit(row: number, showing: number, count: number): [RefObject<HTML
     const measure = () => {
       if (!at.offsetParent) return; // in a tab that isn't showing
       if (innerWidth <= 760) return setSize(10);
-      const tallest = parseFloat(getComputedStyle(dialog).maxHeight) || innerHeight * 0.92;
-      const top = pane.getBoundingClientRect().top;
+      const tallest = parseFloat(getComputedStyle(dialog).maxHeight) || toCss(innerHeight) * 0.92;
+      // The screen's pixels, turned into the app's (they differ when the app is scaled to fit).
+      const top = toCss(pane.getBoundingClientRect().top);
       let bottom = top;
-      for (const child of Array.from(pane.children)) bottom = Math.max(bottom, child.getBoundingClientRect().bottom);
+      for (const child of Array.from(pane.children)) bottom = Math.max(bottom, toCss(child.getBoundingClientRect().bottom));
       const pager = at.querySelector<HTMLElement>(':scope > .ui-pager');
       const used = bottom - top + pane.scrollTop + parseFloat(getComputedStyle(pane).paddingBottom) - (pager ? pager.offsetHeight + 12 : 0);
       const spare = tallest - dialog.offsetHeight + (pane.clientHeight - used);
@@ -141,8 +142,9 @@ export function Pages<T>({ items, row, head = 38, children }: {
     const each = shown.length && items.length ? Math.max(20, items.reduce((total, r) => total + r.offsetHeight, 0) / items.length) : row;
     const pager = at.querySelector<HTMLElement>(':scope > .ui-pager');
     const extra = shown.length && items.length ? at.offsetHeight - (pager ? pager.offsetHeight : 0) - each * items.length : head;
-    const top = at.getBoundingClientRect().top + pane.scrollTop;
-    const room = pane.getBoundingClientRect().bottom + pane.scrollTop - top - 70; // 70: the page buttons
+    // The screen's pixels, turned into the app's (they differ when the app is scaled to fit).
+    const top = toCss(at.getBoundingClientRect().top) + pane.scrollTop;
+    const room = toCss(pane.getBoundingClientRect().bottom) + pane.scrollTop - top - 70; // 70: the page buttons
     let next = Math.max(3, Math.floor((room - extra) / each));
     // Still scrolling: one fewer for every row it's over by.
     const over = pane.scrollHeight - pane.clientHeight;
